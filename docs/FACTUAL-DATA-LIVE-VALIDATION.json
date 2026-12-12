@@ -1,0 +1,26 @@
+{
+  "collectorVersion": "0.2.0",
+  "exportAgeSeconds": 4,
+  "inventoryItemCount": 30,
+  "hotmDisplayedEntries": 14,
+  "storedWeaponSummaries": [
+    {
+      "status": "partial",
+      "displayName": "Fabled Hyper Cleaver",
+      "stars": 5,
+      "completeWeaponDetails": false
+    }
+  ],
+  "fullHuntaxeWeaponCaptured": true,
+  "applicationStatus": "pending",
+  "applicationDescriptionEditable": false,
+  "forwardedToVPS": true,
+  "MCPNewObservationsVerified": true,
+  "bridgeReload": "restarted_with_updated_validator",
+  "huntaxeMenuTitle": "Prime Huntaxe - Nex Titanum",
+  "collectorFixInstalled": "0.2.2",
+  "backend": "0.8.2",
+  "fullWeaponCheck": "verified_client_SSH_bridge_and_MCP",
+  "collectorLiveValidated": "0.2.1",
+  "allFiveTitlesParserTested": true
+}

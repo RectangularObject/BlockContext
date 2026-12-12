@@ -1,0 +1,42 @@
+{
+  "version": "0.9.1",
+  "collectorVersion": "0.3.1",
+  "publicCommit": "d23c78736372aefa3de30ead4d1716f12662fd81",
+  "release": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.9.1",
+  "tests": {
+    "node": 130,
+    "python": 10,
+    "fabricStartup": true,
+    "ci": [
+      "Linux",
+      "macOS",
+      "Windows"
+    ]
+  },
+  "live": {
+    "status": "partial",
+    "apiRequests": 0,
+    "currentKeys": [
+      "sidebar",
+      "liveState",
+      "godPotion",
+      "inventory"
+    ]
+  },
+  "whispers": {
+    "availableStatus": "stale",
+    "displayedBalanceObserved": true,
+    "modernTotalMapped": true,
+    "arithmeticVerified": false
+  },
+  "daily": {
+    "status": "unknown",
+    "bonusMarkerObserved": true,
+    "exactRemainingCount": null,
+    "nextReset": null
+  },
+  "deployment": {
+    "applicationFiles": 56,
+    "rollbackAvailable": true
+  }
+}

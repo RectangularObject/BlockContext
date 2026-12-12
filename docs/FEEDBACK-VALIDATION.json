@@ -1,0 +1,214 @@
+{
+  "version": "0.5.0",
+  "validatedAt": "2026-10-11T04:51:39.507192+00:00",
+  "localTests": {
+    "passed": 84,
+    "failed": 0,
+    "runtimeDependencyVulnerabilities": 0
+  },
+  "oracleTests": {
+    "fullSuitePassed": 84,
+    "finalChangedPathsPassed": 31,
+    "memoryLimitBytes": 402653184,
+    "cpuQuotaPercent": 100
+  },
+  "liveMcp": {
+    "server": {
+      "name": "BlockContext",
+      "version": "0.5.0"
+    },
+    "filters": [
+      "petLevel",
+      "scrolls"
+    ],
+    "profiles": [
+      {
+        "profile": "Strawberry",
+        "wardrobeCoverage": "available",
+        "wardrobeItems": 24,
+        "equipmentWardrobeItems": 4,
+        "backpacks": {
+          "status": "unavailable",
+          "reasonCode": "not_exposed",
+          "source": "inventory.backpack_contents"
+        },
+        "personalBankAvailable": false,
+        "petLevels": {
+          "status": "available",
+          "unknownCount": 0,
+          "reasonCode": null
+        },
+        "catacombs": 16
+      },
+      {
+        "profile": "Watermelon",
+        "wardrobeCoverage": "unavailable",
+        "wardrobeItems": null,
+        "backpacks": {
+          "status": "unavailable",
+          "reasonCode": "not_exposed",
+          "source": "inventory.backpack_contents"
+        },
+        "personalBankAvailable": true,
+        "petLevels": {
+          "status": "available",
+          "unknownCount": 0,
+          "reasonCode": null
+        },
+        "catacombs": null
+      }
+    ],
+    "auctionCoverage": [
+      {
+        "query": {
+          "item": "HYPERION",
+          "scrolls": [
+            "IMPLOSION_SCROLL",
+            "SHADOW_WARP_SCROLL",
+            "WITHER_SHIELD_SCROLL"
+          ]
+        },
+        "coverage": {
+          "status": "partial",
+          "scanStatus": "partial",
+          "variantStatus": "complete",
+          "unknownVariantListingCount": 0,
+          "scannedPages": 23,
+          "totalPages": 46,
+          "scannedAuctions": 23000,
+          "totalAuctions": 45956,
+          "invalidListings": 0
+        },
+        "matched": 11
+      },
+      {
+        "query": {
+          "item": "PET",
+          "petType": "GOLDEN_DRAGON",
+          "petLevel": 200
+        },
+        "coverage": {
+          "status": "complete",
+          "scanStatus": "complete",
+          "variantStatus": "complete",
+          "unknownVariantListingCount": 0,
+          "scannedPages": 46,
+          "totalPages": 46,
+          "scannedAuctions": 45941,
+          "totalAuctions": 45941,
+          "invalidListings": 0
+        },
+        "matched": 43
+      }
+    ]
+  },
+  "chatgpt": {
+    "toolsRefreshed": true,
+    "bothNewFiltersCalledThroughInstalledConnection": true
+  },
+  "publicCI": {
+    "run": 38112646888,
+    "commit": "2d83a7875b4cbc6dac7f9cbdf99ea4d3d22e52d0",
+    "jobs": [
+      {
+        "name": "test (windows-latest)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (macos-latest)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (ubuntu-latest)",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "release": {
+    "tag": "v0.5.0",
+    "draft": false,
+    "url": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.5.0",
+    "assets": [
+      {
+        "name": "BlockContext-0.5.0-self-hosted.zip",
+        "bytes": 164864,
+        "sha256": "d83bf6dc589fd33566f3ec9df482842f8b049cee5186cd05ec2ccaefeefbe699",
+        "matchesLocal": true
+      },
+      {
+        "name": "BlockContext-0.5.0-SHA256SUMS.txt",
+        "bytes": 101,
+        "sha256": "1c3faf85847d3a85adceb1d8251bf1cc756bd8a55a6ece8838e7164e2a83f8f7",
+        "matchesLocal": true
+      }
+    ]
+  },
+  "deploymentAudit": {
+    "version": "0.5.0",
+    "verifiedFiles": 41,
+    "mismatches": [],
+    "logRecords": 355,
+    "credentialLeaks": 0,
+    "identityOrQueryLeaks": 0,
+    "logPermissions": [
+      "0o600"
+    ],
+    "health": {
+      "backend": 200,
+      "tunnel": 200
+    },
+    "service": [
+      "NRestarts=0",
+      "MemoryCurrent=146259968",
+      "MemoryPeak=173203456",
+      "TasksCurrent=11",
+      "ActiveState=active"
+    ],
+    "recentTools": [
+      {
+        "tool": "skyblock_profile_section",
+        "outcome": "ok",
+        "coverage": null,
+        "reasons": [],
+        "scannedPages": null
+      },
+      {
+        "tool": "skyblock_auction_quote",
+        "outcome": "ok",
+        "coverage": "partial",
+        "reasons": [
+          "snapshot_changed"
+        ],
+        "scannedPages": 23
+      },
+      {
+        "tool": "skyblock_auction_quote",
+        "outcome": "ok",
+        "coverage": "partial",
+        "reasons": [
+          "snapshot_changed"
+        ],
+        "scannedPages": 23
+      },
+      {
+        "tool": "skyblock_auction_quote",
+        "outcome": "ok",
+        "coverage": "complete",
+        "reasons": [],
+        "scannedPages": 46
+      },
+      {
+        "tool": "skyblock_auction_quote",
+        "outcome": "ok",
+        "coverage": "complete",
+        "reasons": [],
+        "scannedPages": 46
+      }
+    ]
+  },
+  "remaining": [
+    "No combined progression-to-goal tool in this version.",
+    "Backpack and missing bank data cannot be fabricated when Hypixel does not expose them.",
+    "Floor unlock output is a cited level-gate reference; other entry prerequisites and later rule changes are not certified."
+  ]
+}

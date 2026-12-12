@@ -1,0 +1,52 @@
+{
+  "runtimeVersion": "0.4.0",
+  "privateDiagnosticsRevision": 1,
+  "publicReleaseUnchanged": true,
+  "localTests": {
+    "passed": 75,
+    "failed": 0,
+    "dependencyAuditVulnerabilities": 0
+  },
+  "oracleTests": {
+    "passed": 75,
+    "failed": 0,
+    "memoryLimitMiB": 384,
+    "cpuQuotaPercent": 100,
+    "finalFocusedTestsPassed": 3
+  },
+  "verifiedAt": "2026-10-11T04:20:55.954692+00:00",
+  "logRetentionDays": 14,
+  "logMaxBytesPerFile": 1048576,
+  "archives": 13,
+  "reportScriptSha256": "1bbb98ab5b320a359de8cf972a243a108add1da346493a49cf56a033b78545c3",
+  "privacyAndDeploymentAudit": {
+    "filesVerified": 37,
+    "mismatches": [],
+    "logRecords": 109,
+    "secretLeaks": 0,
+    "identityLeaks": 0,
+    "logMode": "0o600",
+    "logDirectoryMode": "0o700",
+    "health": {
+      "backend": 200,
+      "tunnel": 200
+    },
+    "latestToolOutcome": "ok"
+  },
+  "localLoggingMicrobenchmark": {
+    "measurements": 250,
+    "p50Ms": 0.009828999999999866,
+    "p95Ms": 0.02611999999999881,
+    "maxMs": 3.3158530000000006
+  },
+  "liveValidation": [
+    "Connected MCP market quote",
+    "Equipment cache miss then fresh hit",
+    "Two active auction scans with partial coverage recorded",
+    "Connected MCP call after final backend restart"
+  ],
+  "installationCallsIncludedInInitialCounts": true,
+  "finalRetentionBoundaryCheck": "passed on Oracle",
+  "finalFocusedLocalTestsPassed": 3,
+  "diagnosticsSha256": "b02c645c8b61d27a87f7d32d1fa5225aba0caa0e2f77fa6b442e492e43f08b31"
+}

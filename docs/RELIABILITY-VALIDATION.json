@@ -1,0 +1,224 @@
+{
+  "version": "0.5.1",
+  "tests": 92,
+  "ci": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38113677215",
+  "dungeons": {
+    "isError": false,
+    "coverage": {
+      "catacombs": {
+        "experience": {
+          "status": "available",
+          "reasonCode": null
+        },
+        "highestTierCompleted": {
+          "status": "available",
+          "reasonCode": null
+        },
+        "completions": {
+          "status": "unavailable",
+          "reasonCode": "not_exposed_or_invalid"
+        },
+        "level": {
+          "status": "available",
+          "reasonCode": null
+        }
+      },
+      "master_catacombs": {
+        "experience": {
+          "status": "unavailable",
+          "reasonCode": "missing_or_invalid_experience"
+        },
+        "highestTierCompleted": {
+          "status": "unavailable",
+          "reasonCode": "not_exposed_or_invalid"
+        },
+        "completions": {
+          "status": "available",
+          "reasonCode": null
+        },
+        "level": {
+          "status": "unavailable",
+          "reasonCode": "unsupported_dungeon_type"
+        }
+      }
+    },
+    "review": {
+      "checkedAt": "2026-10-11",
+      "status": "historical_reference_current_rules_unverified",
+      "sources": [
+        "https://hypixel.net/threads/skyblock-0-11-3.4058260/",
+        "https://hypixel.net/threads/skyblock-patch-notes-0-19-4-dungeons-qol-bug-fixes.5490381/",
+        "https://hypixel.net/threads/end-of-the-official-hypixel-wiki-july-2026.6112020/"
+      ]
+    },
+    "types": {
+      "catacombs": {
+        "experience": 41440.939111110325,
+        "highestTierCompleted": 5,
+        "completions": null,
+        "progression": {
+          "status": "available",
+          "reasonCode": null,
+          "level": 16,
+          "levelWithProgress": 16.402842993827107,
+          "maxLevel": 50,
+          "atCap": false,
+          "experienceIntoCurrentLevel": 5800.939111110325,
+          "experienceToNextLevel": 8599.060888889675,
+          "progressToNextLevel": 0.4028429938271059,
+          "maximumExperience": 569809640,
+          "experienceToMaxLevel": 569768199.0608889,
+          "progressToMaxLevel": 7.272769044607656e-05,
+          "overflowExperience": 0,
+          "effectiveLevel": 16,
+          "effectiveLevelWithProgress": 16.402842993827107,
+          "sourceRevision": "159bb4e7ccc3250780e5daa7525eeb7f13be67e4"
+        },
+        "effectiveLevel": 16,
+        "nextUnlock": {
+          "kind": "normal_floor_level_gate",
+          "floor": 6,
+          "requiredCatacombsLevel": 19,
+          "levelsRemaining": 3,
+          "otherPrerequisitesAssessed": false,
+          "referenceSource": "https://hypixel.net/threads/skyblock-0-11-3.4058260/",
+          "referenceDate": "2021-03-30",
+          "referenceReview": {
+            "checkedAt": "2026-10-11",
+            "status": "historical_reference_current_rules_unverified",
+            "sources": [
+              "https://hypixel.net/threads/skyblock-0-11-3.4058260/",
+              "https://hypixel.net/threads/skyblock-patch-notes-0-19-4-dungeons-qol-bug-fixes.5490381/",
+              "https://hypixel.net/threads/end-of-the-official-hypixel-wiki-july-2026.6112020/"
+            ]
+          }
+        }
+      },
+      "master_catacombs": {
+        "experience": null,
+        "highestTierCompleted": null,
+        "completions": {},
+        "progression": null,
+        "effectiveLevel": null,
+        "nextUnlock": null
+      }
+    }
+  },
+  "auctions": [
+    {
+      "isError": false,
+      "coverage": {
+        "status": "complete",
+        "scanStatus": "complete",
+        "variantStatus": "complete",
+        "unknownVariantListingCount": 0,
+        "scannedPages": 46,
+        "totalPages": 46,
+        "scannedAuctions": 45948,
+        "totalAuctions": 45948,
+        "invalidListings": 0,
+        "retryAttempts": 1,
+        "recoveredPageFetches": 1,
+        "failedPageFetches": 0
+      },
+      "warnings": [
+        "Active BIN asking prices are not completed sales or a valuation of your owned item. Selected scrolls and pet level filters are exact matches, but enchantments, upgrades beyond stars, attributes, skins, pet held items and other variants can differ. A fully scrolled weapon or level-200 pet is not necessarily fully maxed. Listings can be bought or cancelled after the snapshot. Gross SkyBlock coins exclude fees."
+      ],
+      "lowestBinCoins": 974900000,
+      "matchedListingCount": 33
+    },
+    {
+      "isError": false,
+      "coverage": {
+        "status": "complete",
+        "scanStatus": "complete",
+        "variantStatus": "complete",
+        "unknownVariantListingCount": 0,
+        "scannedPages": 46,
+        "totalPages": 46,
+        "scannedAuctions": 45948,
+        "totalAuctions": 45948,
+        "invalidListings": 0,
+        "retryAttempts": 1,
+        "recoveredPageFetches": 1,
+        "failedPageFetches": 0
+      },
+      "warnings": [
+        "Active BIN asking prices are not completed sales or a valuation of your owned item. Selected scrolls and pet level filters are exact matches, but enchantments, upgrades beyond stars, attributes, skins, pet held items and other variants can differ. A fully scrolled weapon or level-200 pet is not necessarily fully maxed. Listings can be bought or cancelled after the snapshot. Gross SkyBlock coins exclude fees."
+      ],
+      "lowestBinCoins": 979000000,
+      "matchedListingCount": 43
+    }
+  ],
+  "privacyAudit": {
+    "version": "0.5.1",
+    "verifiedApplicationFiles": 41,
+    "logRecords": 521,
+    "credentialIdentityOrQueryLeaks": 0,
+    "allLogFilesPrivate": true,
+    "logDirectoryMode": "0o700",
+    "health": {
+      "3008": 200,
+      "3009": 200
+    },
+    "service": [
+      "NRestarts=0",
+      "MemoryCurrent=140562432",
+      "MemoryPeak=168361984"
+    ],
+    "recentAuctionFailures": [
+      {
+        "schema": 1,
+        "time": "2026-10-11T04:53:22.229Z",
+        "event": "upstream",
+        "endpoint": "auctions",
+        "durationMs": 10003,
+        "httpStatus": 200,
+        "outcome": "error",
+        "errorCode": "UPSTREAM_INVALID",
+        "remainingRequests": null
+      },
+      {
+        "schema": 1,
+        "time": "2026-10-11T04:53:22.236Z",
+        "event": "upstream",
+        "endpoint": "auctions",
+        "durationMs": 10009,
+        "httpStatus": 200,
+        "outcome": "error",
+        "errorCode": "UPSTREAM_INVALID",
+        "remainingRequests": null
+      },
+      {
+        "schema": 1,
+        "time": "2026-10-11T05:07:21.591Z",
+        "event": "upstream",
+        "endpoint": "auctions",
+        "durationMs": 3742,
+        "httpStatus": 200,
+        "outcome": "error",
+        "errorCode": "UPSTREAM_UNAVAILABLE",
+        "remainingRequests": null
+      }
+    ]
+  },
+  "release": {
+    "url": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.5.1",
+    "draft": false,
+    "tagCommit": "330a2fd4e3b9e7e6a5a4913a676d53719545aac5",
+    "assets": [
+      {
+        "name": "BlockContext-0.5.1-self-hosted.zip",
+        "bytes": 169014,
+        "sha256": "d9a8bde02d28c407b5a0022a86bfa9ed093924eb168dae71a66a5b109d5d4dcd",
+        "matchesLocal": true
+      },
+      {
+        "name": "BlockContext-0.5.1-SHA256SUMS.txt",
+        "bytes": 101,
+        "sha256": "f96c30b9df93e5067f50d404438382ca26321ccd3cccca90e4200c21e2cb8aad",
+        "matchesLocal": true
+      }
+    ]
+  }
+}

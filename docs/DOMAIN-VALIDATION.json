@@ -1,0 +1,355 @@
+{
+  "version": "0.3.0",
+  "verifiedAt": "2026-10-11T03:10:37.014Z",
+  "tests": 54,
+  "dependencyAuditVulnerabilities": 0,
+  "installedFilesVerified": 24,
+  "discoveredTools": [
+    "skyblock_profile_context",
+    "skyblock_profile_section",
+    "skyblock_market_quote"
+  ],
+  "gardenEnumVerified": true,
+  "profile": {
+    "name": "Strawberry",
+    "id": "ab05a2ddfd6044c596b8e84f03d91f13",
+    "retrievedAt": "2026-10-11T03:10:30.022Z"
+  },
+  "magicalPower": {
+    "calculated": 199,
+    "highestRecorded": 187,
+    "suppressed": [
+      {
+        "id": "INTIMIDATION_TALISMAN",
+        "slot": 0,
+        "reason": "Higher upgrade tier is present in the accessory bag.",
+        "replacedBy": [
+          "INTIMIDATION_RING"
+        ]
+      },
+      {
+        "id": "POTION_AFFINITY_TALISMAN",
+        "slot": 9,
+        "reason": "Higher upgrade tier is present in the accessory bag.",
+        "replacedBy": [
+          "ARTIFACT_POTION_AFFINITY"
+        ]
+      }
+    ],
+    "calculationStatus": "available"
+  },
+  "skillCaps": {
+    "farming": {
+      "experience": 50268.1,
+      "xpLevel": 14,
+      "xpLevelWithProgress": 14.142155,
+      "experienceToNextLevel": 17156.9,
+      "experienceIntoCurrentLevel": 2843.0999999999985,
+      "progressToNextLevel": 0.14215499999999992,
+      "catalogMaximumLevel": 60,
+      "catalogMaximumReached": false,
+      "playerLevelCap": 50,
+      "playerLevelCapMinimum": 50,
+      "playerLevelCapMaximum": 60,
+      "capSource": "Jacobs Contest perks: no cap upgrade recorded.",
+      "effectiveLevel": 14,
+      "effectiveLevelWithProgress": 14.142155,
+      "atPlayerCap": false,
+      "effectiveExperienceToNextLevel": 17156.9,
+      "nextLevelUnlocks": [
+        "Farmhand XV   Grants +56\u279c60 \ue051 Farming Fortune, which increases your chance for multiple crops.",
+        "+3\ue010 Health",
+        "+30,000 Coins",
+        "+10 SkyBlock XP"
+      ]
+    },
+    "taming": {
+      "experience": 616176.2270207021,
+      "xpLevel": 20,
+      "xpLevelWithProgress": 20.312504090069005,
+      "experienceToNextLevel": 206248.7729792979,
+      "experienceIntoCurrentLevel": 93751.22702070209,
+      "progressToNextLevel": 0.312504090069007,
+      "catalogMaximumLevel": 60,
+      "catalogMaximumReached": false,
+      "playerLevelCap": 50,
+      "playerLevelCapMinimum": 50,
+      "playerLevelCapMaximum": 60,
+      "capSource": "No George sacrifices recorded in pets_data.",
+      "effectiveLevel": 20,
+      "effectiveLevelWithProgress": 20.312504090069005,
+      "atPlayerCap": false,
+      "effectiveExperienceToNextLevel": 206248.7729792979,
+      "nextLevelUnlocks": [
+        "Zoologist XXI   Gain 20\u279c21% extra pet exp.",
+        "+Gain 4\u279c4.2% Exp Share rate.",
+        "+1\ue013 Pet Luck",
+        "+125,000 Coins",
+        "+10 SkyBlock XP"
+      ]
+    },
+    "runecrafting": {
+      "experience": 11100.100000000002,
+      "xpLevel": 15,
+      "xpLevelWithProgress": 15.710040000000001,
+      "experienceToNextLevel": 724.8999999999978,
+      "experienceIntoCurrentLevel": 1775.1000000000022,
+      "progressToNextLevel": 0.7100400000000009,
+      "catalogMaximumLevel": 25,
+      "catalogMaximumReached": false,
+      "playerLevelCap": 25,
+      "playerLevelCapMinimum": 3,
+      "playerLevelCapMaximum": 25,
+      "capSource": "Hypixel player rank metadata.",
+      "effectiveLevel": 15,
+      "effectiveLevelWithProgress": 15.710040000000001,
+      "atPlayerCap": false,
+      "effectiveExperienceToNextLevel": 724.8999999999978,
+      "nextLevelUnlocks": [
+        "Access to Level 16 Runes"
+      ]
+    },
+    "foraging": {
+      "experience": 222781.4999999977,
+      "xpLevel": 18,
+      "xpLevelWithProgress": 18.003564999999977,
+      "experienceToNextLevel": 99643.5000000023,
+      "experienceIntoCurrentLevel": 356.4999999977008,
+      "progressToNextLevel": 0.003564999999977008,
+      "catalogMaximumLevel": 57,
+      "catalogMaximumReached": false,
+      "playerLevelCap": null,
+      "playerLevelCapMinimum": 50,
+      "playerLevelCapMaximum": 57,
+      "capSource": "Galatea/Torrhus unlock gates are not fully exposed by the profile API; catalog maximum is not the player cap.",
+      "effectiveLevel": 18,
+      "effectiveLevelWithProgress": 18.003564999999977,
+      "atPlayerCap": null,
+      "effectiveExperienceToNextLevel": 99643.5000000023,
+      "nextLevelUnlocks": [
+        "Logger XIX   Grants +72\u279c76 \ue054 Foraging Fortune, which increases your chance for multiple logs.",
+        "+2\ue00d Strength",
+        "+80,000 Coins",
+        "+10 SkyBlock XP"
+      ]
+    },
+    "mining": {
+      "experience": 1238199.7550000008,
+      "xpLevel": 22,
+      "xpLevelWithProgress": 22.03154951,
+      "experienceToNextLevel": 484225.2449999992,
+      "experienceIntoCurrentLevel": 15774.75500000082,
+      "progressToNextLevel": 0.03154951000000164,
+      "catalogMaximumLevel": 60,
+      "catalogMaximumReached": false,
+      "playerLevelCap": 60,
+      "playerLevelCapMinimum": 60,
+      "playerLevelCapMaximum": 60,
+      "capSource": "Current Hypixel skill resource table.",
+      "effectiveLevel": 22,
+      "effectiveLevelWithProgress": 22.03154951,
+      "atPlayerCap": false,
+      "effectiveExperienceToNextLevel": 484225.2449999992,
+      "nextLevelUnlocks": [
+        "Spelunker XXIII   Grants +88\u279c92 \ue053 Mining Fortune, which increases your chance for multiple ore drops.",
+        "+2\ue008 Defense",
+        "Overgrown Grass Reforge",
+        "Suspicious Vial Reforge",
+        "+175,000 Coins",
+        "+10 SkyBlock XP"
+      ]
+    }
+  },
+  "garden": {
+    "status": "available",
+    "data": {
+      "experience": 10,
+      "levelProgress": {
+        "level": 1,
+        "progress": 0.14285714285714285,
+        "toNext": 60,
+        "maximumLevel": 15
+      },
+      "domainRevision": "159bb4e7ccc3250780e5daa7525eeb7f13be67e4",
+      "resourcesCollected": {
+        "WHEAT": 73
+      },
+      "cropMilestones": [
+        {
+          "crop": "WHEAT",
+          "resourceId": "WHEAT",
+          "collected": 73,
+          "level": 1,
+          "progress": 0.86,
+          "toNext": 7,
+          "maximumLevel": 46
+        }
+      ],
+      "cropUpgradeLevels": {},
+      "gardenUpgradeLevels": {},
+      "unlockedPlots": [
+        "beginner_2"
+      ],
+      "unlockedPlotCount": 1,
+      "barnSkin": "default_1",
+      "visitors": {
+        "visitsByNpc": {},
+        "completedByNpc": {},
+        "totalVisits": 0,
+        "totalCompleted": 0,
+        "uniqueServed": 0
+      },
+      "activeVisitorRequests": null,
+      "composter": {
+        "organicMatter": 0,
+        "fuelUnits": 0,
+        "compostUnits": 0,
+        "compostItems": 0,
+        "conversionTicks": 300,
+        "lastSavedAt": 1790151818343,
+        "upgrades": {}
+      },
+      "snapshot": {
+        "retrievedAt": "2026-10-11T03:10:35.464Z",
+        "ageSeconds": 0,
+        "cache": "fresh",
+        "stale": false,
+        "profileRetrievedAt": "2026-10-11T03:10:30.022Z"
+      }
+    },
+    "warnings": [
+      "Garden data describes the shared profile. Crop counters are Garden milestone progress, not global collection totals. Composter values are the saved API snapshot, not a simulation of current production."
+    ]
+  },
+  "marketQuote": {
+    "metadata": {
+      "source": "hypixel",
+      "retrievedAt": "2026-10-11T03:10:36.162Z",
+      "upstreamUpdatedAt": "2026-10-11T03:10:22.766Z",
+      "ageSeconds": 0,
+      "upstreamAgeSeconds": 13,
+      "cache": "miss",
+      "stale": false,
+      "freshnessPolicy": {
+        "refreshAfterSeconds": 45,
+        "maximumSnapshotAgeSeconds": 180,
+        "refreshOnlyOnRequest": true
+      },
+      "warnings": [
+        "Quotes use the visible top 30 order levels; they are not guaranteed execution prices. All coin values are gross and exclude taxes and fees. No trading or gameplay action is performed."
+      ]
+    },
+    "item": {
+      "id": "WHEAT",
+      "name": "Wheat"
+    },
+    "quantity": 64,
+    "currency": "SkyBlock coins",
+    "feesIncluded": false,
+    "bazaar": {
+      "status": "available",
+      "instantBuy": {
+        "status": "available",
+        "bestUnitPrice": 6.9,
+        "totalCoins": 441.6,
+        "visibleFillCoins": 441.6,
+        "filledQuantity": 64,
+        "remainingQuantity": 0,
+        "averageUnitPrice": 6.9,
+        "visibleDepth": 678910
+      },
+      "instantSell": {
+        "status": "available",
+        "bestUnitPrice": 3,
+        "totalCoins": 192,
+        "visibleFillCoins": 192,
+        "filledQuantity": 64,
+        "remainingQuantity": 0,
+        "averageUnitPrice": 3,
+        "visibleDepth": 2596170
+      },
+      "quickStatusWeightedPrices": {
+        "buy": 12.126389801299142,
+        "sell": 3
+      },
+      "volumes": {
+        "buy": 160146001,
+        "sell": 5900239,
+        "boughtMovingWeek": 8437184,
+        "soldMovingWeek": 1071706187
+      }
+    },
+    "npcSell": {
+      "unitCoins": 6,
+      "totalCoins": 384,
+      "catalogLastUpdated": 1791302445914
+    },
+    "auctionPrice": null,
+    "auctionCoverage": "Not included; item variants cannot be valued from Bazaar prices."
+  },
+  "marketFollowupCache": "fresh",
+  "bothProfilesShareSnapshot": true,
+  "restartPersistence": {
+    "passed": true,
+    "profileCache": "fresh",
+    "gardenCache": "fresh",
+    "sameProfileTimestamp": true,
+    "sameGardenTimestamp": true,
+    "verifiedAt": "2026-10-11T03:12:02.373Z"
+  },
+  "chatgptValidation": {
+    "passed": true,
+    "toolsRefreshed": true,
+    "conversation": "https://chatgpt.com/c/6acaf735-dcbc-83ec-8e7d-50770ac21683",
+    "sectionsRequested": [
+      "accessories",
+      "skills",
+      "garden"
+    ],
+    "marketTool": "skyblock_market_quote",
+    "item": "WHEAT",
+    "quantity": 64,
+    "calculatedMagicalPower": 199,
+    "historicalMagicalPower": 187,
+    "caps": {
+      "farming": 50,
+      "taming": 50,
+      "runecrafting": 25,
+      "foraging": null
+    },
+    "gardenLevel": 1,
+    "wheatMilestone": 1,
+    "wheatToNextMilestone": 7,
+    "grossMarketTotals": {
+      "instantBuy": 441.6,
+      "instantSell": 198.4,
+      "npcSell": 384
+    },
+    "profileRetrievedAt": "2026-10-11T03:10:30.022Z",
+    "gardenRetrievedAt": "2026-10-11T03:10:35.464Z",
+    "marketRetrievedAt": "2026-10-11T03:11:55Z",
+    "marketUpstreamUpdatedAt": "2026-10-11T03:11:42Z",
+    "marketTimestampPrecision": "Seconds displayed by ChatGPT; actual API timestamp retains milliseconds.",
+    "limitationsPreserved": [
+      "API snapshot calculation is not an in-game MP stat readout",
+      "Foraging unlock gates unknown",
+      "Garden milestone not lifetime collection",
+      "gross prices exclude fees",
+      "visible order depth does not guarantee execution",
+      "retrieval time does not prove upstream profile update time"
+    ]
+  },
+  "deployment": {
+    "servicesActive": true,
+    "servicesEnabled": true,
+    "automaticRestarts": 0,
+    "backendMemoryBytes": 78213120,
+    "tunnelMemoryBytes": 10772480,
+    "loopbackOnly": true,
+    "credentialPermissions": "root 600",
+    "cachePermissions": "blockcontext 600",
+    "temporaryBundleRemoved": true,
+    "rollback": "/opt/blockcontext/previous-0.2.0",
+    "pluginDescriptionUpdated": true
+  }
+}

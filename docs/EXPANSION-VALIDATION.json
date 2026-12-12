@@ -1,0 +1,109 @@
+{
+  "version": "0.4.0",
+  "runtime": "Node.js 24.21.0",
+  "automatedTests": {
+    "total": 72,
+    "passed": 72,
+    "productionDependencyVulnerabilities": 0,
+    "transports": [
+      "stdio",
+      "Streamable HTTP"
+    ],
+    "archiveFreshInstall": "passed",
+    "publicCheckoutFreshInstall": "passed",
+    "constrainedOracleFeatureTests": {
+      "total": 13,
+      "passed": 13
+    }
+  },
+  "deployment": {
+    "installedFiles": 35,
+    "manifest": "DEPLOYMENT-MANIFEST.json",
+    "health": "live",
+    "tunnelReadiness": "ready",
+    "privateLoopbackPreserved": true,
+    "restartPersistentCache": true,
+    "automaticRestarts": 0
+  },
+  "liveChecks": {
+    "bothProfiles": true,
+    "backpackContents": "unavailable on own profiles; positive/partial cases verified with actual gzip NBT fixtures",
+    "greenhouseMutations": "unavailable on own profiles; positive and co-op isolation cases verified with fixtures",
+    "auction": {
+      "durationMs": 28509,
+      "coverage": {
+        "status": "complete",
+        "scannedPages": 47,
+        "totalPages": 47,
+        "scannedAuctions": 46032,
+        "totalAuctions": 46032,
+        "invalidListings": 0
+      },
+      "cachedFollowUpMs": 330
+    },
+    "bazaar": true,
+    "actualChatGPTToolCalls": {
+      "equipment": true,
+      "garden": true,
+      "auction": true,
+      "workedSeconds": 36,
+      "missingDataReportedAsUnknown": true
+    }
+  },
+  "publicDistribution": {
+    "repository": "https://github.com/SpinGiantCRM/BlockContext",
+    "coreSourceCommit": "42ac3bc01cbae74d477c056df1f91906852da864",
+    "credentialsExcluded": true,
+    "privateDeploymentIdentifiersExcluded": true,
+    "independentInfrastructureRequired": true,
+    "publishedRelease": {
+      "releaseUrl": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.4.0",
+      "published": "2026-10-11T03:52:41Z",
+      "tag": "v0.4.0",
+      "assetUrl": "https://github.com/SpinGiantCRM/BlockContext/releases/download/v0.4.0/BlockContext-0.4.0-self-hosted.zip",
+      "sha256": "345d4e9b0509e8654f3e25966f54a8c780a44eb9d68ba5efd61a79169371f486",
+      "bytes": 131131,
+      "secretAudit": "passed before upload"
+    }
+  },
+  "hypixelApplication": {
+    "type": "Personal",
+    "submittedAt": "2026-10-11T14:12:58+10:30",
+    "status": "pending_review",
+    "assignedRequestsPerFiveMinutes": 300,
+    "issuedKeyAccessTestHttpStatus": 403,
+    "pendingCredentialStoredPrivately": true,
+    "activeDevelopmentKeyUnchanged": true,
+    "developmentKeyExpiresAt": "2026-10-13T12:45:46+10:30"
+  },
+  "limitations": [
+    "Full owned-item auction variant valuation is not provided.",
+    "Greenhouse live layout, water, growth and harvest timing are not provided.",
+    "Foraging personal unlock gates can remain unknown.",
+    "Positive live backpack and mutation validation requires a profile exposing those fields."
+  ],
+  "portabilityCi": {
+    "commit": "a07387ae950b839053a90d05bb9b255d35358381",
+    "runUrl": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38109612122",
+    "jobs": [
+      {
+        "name": "test (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38109612122/job/114382266897"
+      },
+      {
+        "name": "test (windows-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38109612122/job/114382266975"
+      },
+      {
+        "name": "test (macos-latest)",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38109612122/job/114382267029"
+      }
+    ]
+  }
+}

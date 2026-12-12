@@ -1,0 +1,123 @@
+{
+  "version": "0.6.1",
+  "tests": 100,
+  "ci": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38115763467",
+  "huntaxe": {
+    "status": "unavailable",
+    "reasonCode": "no_verified_public_api_field",
+    "source": "Hypixel profile API",
+    "weapon": null,
+    "reason": "The profile-bound absorbed weapon has no verified public API field. Missing Hunting data does not establish an empty Huntaxe."
+  },
+  "bankSharingSettings": "User confirms both enabled",
+  "absorbedWeapon": "User-reported Fabled Hyper Cleaver",
+  "validation": {
+    "stats": {
+      "status": "available",
+      "data": {
+        "skyBlockExperience": 4841,
+        "skyBlockLevel": 48,
+        "experienceToNextSkyBlockLevel": 59,
+        "fairySoulsCollected": 14,
+        "fieldCoverage": {
+          "level": {
+            "status": "available",
+            "reasonCode": null
+          },
+          "fairySouls": {
+            "status": "available",
+            "reasonCode": null
+          },
+          "boosterCookieActive": {
+            "status": "available",
+            "reasonCode": null,
+            "source": "member.profile.cookie_buff_active"
+          },
+          "boosterCookieRemainingSeconds": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed_as_verified_timer",
+            "source": "Hypixel profile API"
+          },
+          "godPotionActive": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed_as_verified_status",
+            "source": "Hypixel profile API"
+          },
+          "godPotionRemainingSeconds": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed_as_verified_timer",
+            "source": "Hypixel profile API"
+          },
+          "activePotionEffects": {
+            "status": "available",
+            "reasonCode": null,
+            "source": "member.player_data.active_effects",
+            "invalidEntries": 0,
+            "incompleteEntries": 0,
+            "truncated": false
+          },
+          "pausedPotionEffects": {
+            "status": "available",
+            "reasonCode": null,
+            "source": "member.player_data.paused_effects",
+            "invalidEntries": 0,
+            "incompleteEntries": 0,
+            "truncated": false
+          }
+        },
+        "boosterCookie": {
+          "active": false,
+          "remainingSeconds": null
+        },
+        "godPotion": {
+          "active": null,
+          "remainingSeconds": null
+        },
+        "activePotionEffects": [],
+        "pausedPotionEffects": [],
+        "activePotionEffectCount": 0,
+        "pausedPotionEffectCount": 0,
+        "knownActivePotionEffectCount": 0,
+        "knownPausedPotionEffectCount": 0,
+        "potionTiming": "Saved API tick values, not a live countdown. No wall-clock expiry is inferred."
+      },
+      "warnings": [
+        "Cookie and potion effects are API-reported snapshots; cache age does not prove their current in-game state. Dedicated God Potion status and cookie/God Potion timers remain unknown; effect lists do not establish a God Potion or its expiry."
+      ]
+    },
+    "currencies": {
+      "status": "partial",
+      "data": {
+        "purseCoins": 100,
+        "sharedProfileBankCoins": null,
+        "personalBankCoins": null,
+        "motes": null,
+        "fieldCoverage": {
+          "purseCoins": {
+            "status": "available",
+            "reasonCode": null,
+            "source": "member.currencies.coin_purse"
+          },
+          "sharedProfileBankCoins": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed",
+            "source": "profile.banking.balance"
+          },
+          "personalBankCoins": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed",
+            "source": "member.profile.bank_account"
+          },
+          "motes": {
+            "status": "unavailable",
+            "reasonCode": "not_exposed",
+            "source": "member.currencies.motes_purse"
+          }
+        }
+      },
+      "warnings": [
+        "Some balances are not exposed or invalid; they remain unknown. Personal and shared profile bank balances are separate. Missing API data alone does not establish whether a privacy setting is disabled."
+      ]
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "backendVersion": "0.7.1",
+  "collectorVersion": "0.2.0",
+  "commit": "400959100596e308cca1145cead13560a623466e",
+  "published": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.7.1",
+  "preview": true,
+  "assets": [
+    {
+      "name": "BlockContext-0.7.1-self-hosted.zip",
+      "size": 210455,
+      "sha256": "2efd1dd5a3089d5fea52b9168c09b050fcec675f6e246243c592eaf1ce579cd4"
+    },
+    {
+      "name": "BlockContext-0.7.1-SHA256SUMS.txt",
+      "size": 207,
+      "sha256": "efaf6e506d013904106d7871ad3f0efe1043afb08c599b25938dbc932815aca1"
+    },
+    {
+      "name": "BlockContext-Collector-0.1.1-mc26.2.jar",
+      "size": 16103,
+      "sha256": "fa1dccfffa411e5fc9e5b8373c4a628f73461fe547e9a379b1e539b0c16ab2d7"
+    }
+  ],
+  "nodeTests": 114,
+  "pythonTests": 8,
+  "oracleFocusedTests": 25,
+  "fabricStartup": "passed",
+  "oldStartupFailureReproduced": true,
+  "liveGameMenuValidation": "pending",
+  "CI": "success on Linux/macOS/Windows",
+  "serverVersion": "0.8.0",
+  "portsHealthy": true,
+  "realGameRestartAndNewMenus": "collector_0.2.0_started_inventory_and_HotM_observed",
+  "publicRelease": "https://github.com/SpinGiantCRM/BlockContext/releases/tag/v0.8.0",
+  "ci": "https://github.com/SpinGiantCRM/BlockContext/actions/runs/38123348782",
+  "privacyAudit": "pass",
+  "fullHuntaxeWeaponItem": "verified_via_MCP_collector_0.2.1",
+  "bridgeReload": "restarted_after_validator_upgrade",
+  "allFiveHuntaxeMenuTitles": "parser_regressions_pass_0.2.2"
+}

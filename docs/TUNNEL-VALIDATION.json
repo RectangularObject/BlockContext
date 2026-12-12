@@ -1,0 +1,57 @@
+{
+  "verifiedAt": "2026-10-11T02:43:54.945163+00:00",
+  "tunnelCreated": true,
+  "runtimeKey": {
+    "name": "BlockContext tunnel runtime",
+    "permissions": [
+      "Tunnels Read",
+      "Tunnels Use"
+    ],
+    "expiresOn": "2026-11-10",
+    "localPrivateFileMode": "600",
+    "displayedInChat": false
+  },
+  "oracle": {
+    "doctorPassed": true,
+    "readyz": "ready",
+    "service": "active/running",
+    "automaticRestartsAfterCorrection": 0,
+    "observedMemoryBytes": 18886656
+  },
+  "chatgptConnectionVerified": true,
+  "chatgpt": {
+    "pluginName": "BlockContext",
+    "connected": true,
+    "profileQuestionUrl": "https://chatgpt.com/c/6acaf735-dcbc-83ec-8e7d-50770ac21683",
+    "profileToolCallVerified": true,
+    "accessoryFollowupVerified": true,
+    "profile": {
+      "id": "ab05a2ddfd6044c596b8e84f03d91f13",
+      "name": "Strawberry",
+      "source": "hypixel",
+      "retrievedAt": "2026-10-11T02:41:18.946Z",
+      "skyblockLevel": 48,
+      "craftedGeneratorCount": 43,
+      "armorItems": 4,
+      "equipmentItems": 4
+    },
+    "accessories": {
+      "offset": 0,
+      "limit": 5,
+      "returned": 5,
+      "total": 38,
+      "hasMore": true,
+      "cache": "fresh",
+      "sameRetrievalTimeAsOverview": true,
+      "firstFiveNames": [
+        "Intimidation Talisman",
+        "Mine Affinity Talisman",
+        "Zombie Ring",
+        "Scavenger Talisman",
+        "Skeleton Talisman"
+      ],
+      "currentMagicalPower": null,
+      "matchesOracleSnapshot": true
+    }
+  }
+}
