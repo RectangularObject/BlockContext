@@ -19,7 +19,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT m
 const diagnostics = new Diagnostics(process.env.BLOCKCONTEXT_LOG_PATH || undefined);
 const cache = new RequestCache(process.env.BLOCKCONTEXT_DB ?? '.data/cache.sqlite');
 const upstream = mode === 'demo' ? new DemoUpstream() : new HypixelUpstream(process.env.HYPIXEL_API_KEY!, fetch, Date.now, { requestsPerFiveMinutes: process.env.HYPIXEL_REQUESTS_PER_5_MINUTES ? Number(process.env.HYPIXEL_REQUESTS_PER_5_MINUTES) : undefined, keyExpiresAt: process.env.HYPIXEL_API_KEY_EXPIRES_AT, diagnostics });
-const service = new ProfileService(upstream,cache,Date.now,new ClientObservations(process.env.BLOCKCONTEXT_CLIENT_SNAPSHOT_PATH));
+const service = new ProfileService(upstream,cache,Date.now,new ClientObservations(process.env.BLOCKCONTEXT_CLIENT_SNAPSHOT_PATH,Date.now,process.env.BLOCKCONTEXT_MINECRAFT_CONFIG_DIR||undefined));
 const server = transport==='http' ? createHttp(service, mode, Number(process.env.BLOCKCONTEXT_MAX_CONCURRENT ?? 8), diagnostics) : null;
 const mcp = transport==='stdio' ? createMcp(service, diagnostics) : null;
 let stopping = false;

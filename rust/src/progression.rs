@@ -346,9 +346,20 @@ pub fn pet_progress(kind: &Value, tier: &Value, xp: &Value) -> Value {
     let note = re("(?:^|_)WISP$", kind)
         .then_some("Wisp levels via Gabagool feeding and resets XP on rarity upgrade.");
     let p = progress(xp, &steps, 1);
+    let stage = (cap == 200).then(|| {
+        if p["level"].unsigned().unwrap_or(0) < 100 {
+            "egg"
+        } else {
+            "hatched"
+        }
+    });
+    // In the property order of the TypeScript service.
     merge(
-        p.clone(),
-        json!({"status":"available","reasonCode":null,"curveSource":curve,"levelingNote":note,"dragonStage":if cap==200{json!(if p["level"].unsigned().unwrap_or(0)<100{"egg"}else{"hatched"})}else{Value::Null},"sourceRevision":RULES["sourceCommit"]}),
+        merge(
+            json!({"status":"available","reasonCode":null,"curveSource":curve,"levelingNote":note}),
+            p,
+        ),
+        json!({"dragonStage":stage,"sourceRevision":RULES["sourceCommit"]}),
     )
 }
 pub fn dungeon_progress(xp: &Value) -> Value {

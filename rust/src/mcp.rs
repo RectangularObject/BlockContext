@@ -2,6 +2,7 @@ use crate::{
     auctions,
     client::project_schema,
     market,
+    mod_caches::Scope,
     service::Service,
     types::{self, *},
 };
@@ -87,15 +88,20 @@ impl Server {
                     )
                     .await
             }
-            "skyblock_client_context" | "skyblock_live_context" => self.service.client_query(
-                player,
-                profile,
-                section,
-                name == "skyblock_live_context",
-                args["maxAgeSeconds"].integer().unwrap_or(10),
-                offset,
-                limit,
-            ),
+            "skyblock_client_context" | "skyblock_live_context" => {
+                self.service
+                    .client_query_async(
+                        player,
+                        profile,
+                        section,
+                        name == "skyblock_live_context",
+                        args["maxAgeSeconds"].integer().unwrap_or(10),
+                        offset,
+                        limit,
+                        Scope::Requested,
+                    )
+                    .await
+            }
             "skyblock_poll_schedule" => self.service.poll_schedule(
                 player,
                 profile.unwrap_or(""),

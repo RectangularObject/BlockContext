@@ -10,6 +10,7 @@ pub mod http;
 pub mod inventory;
 pub mod market;
 pub mod mcp;
+pub mod mod_caches;
 pub mod normalize;
 pub mod progression;
 pub mod service;

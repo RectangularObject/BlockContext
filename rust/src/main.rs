@@ -29,6 +29,9 @@ struct Args {
     log_path: Option<PathBuf>,
     #[arg(long, env = "BLOCKCONTEXT_CLIENT_SNAPSHOT_PATH")]
     client_snapshot: Option<PathBuf>,
+    /// Local Minecraft config directory with SkyBlockAPI and SkyOcean caches.
+    #[arg(long, env = "BLOCKCONTEXT_MINECRAFT_CONFIG_DIR")]
+    minecraft_config_dir: Option<PathBuf>,
 }
 #[derive(Subcommand)]
 enum Command {
@@ -109,6 +112,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
         cache,
         Client {
             path: args.client_snapshot,
+            minecraft_config_dir: args.minecraft_config_dir,
         },
     );
     diagnostics.lifecycle("started", &args.mode, &args.transport);

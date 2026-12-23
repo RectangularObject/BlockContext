@@ -30,6 +30,10 @@ name = "experiments"
 path = "rust/tests/experiments.rs"
 
 [[test]]
+name = "mod_caches"
+path = "rust/tests/mod_caches.rs"
+
+[[test]]
 name = "snapshots"
 path = "rust/tests/snapshots.rs"
 

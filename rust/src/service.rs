@@ -3,6 +3,7 @@ use crate::{
     cache::Cache,
     client::Client,
     factual::{map_fields, stamp},
+    mod_caches::Scope,
     normalize, progression, snapshot, systems,
     types::*,
     upstream::Upstream,
@@ -44,9 +45,35 @@ impl Service {
         offset: usize,
         limit: usize,
     ) -> Result<Value> {
+        self.client_query_scoped(
+            player,
+            profile,
+            section,
+            live,
+            age,
+            offset,
+            limit,
+            Scope::Requested,
+        )
+    }
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "The collector query parameters with their mod cache scope"
+    )]
+    fn client_query_scoped(
+        &self,
+        player: &str,
+        profile: Option<&str>,
+        section: Option<&str>,
+        live: bool,
+        age: i64,
+        offset: usize,
+        limit: usize,
+        scope: Scope,
+    ) -> Result<Value> {
         let _span = self.upstream.diagnostics.span("client_read");
         crate::diagnostics::scoped(self.upstream.diagnostics.clone(), || {
-            self.client.query(
+            self.client.query_scoped(
                 player,
                 profile,
                 section,
@@ -55,8 +82,71 @@ impl Service {
                 offset,
                 limit,
                 self.cache.time(),
+                scope,
             )
         })
+    }
+    /// [`Service::client_query`] on a blocking thread, as reading the collector
+    /// and mod cache files would hold up an async worker.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "The collector query parameters with their mod cache scope"
+    )]
+    pub async fn client_query_async(
+        self: &Arc<Self>,
+        player: &str,
+        profile: Option<&str>,
+        section: Option<&str>,
+        live: bool,
+        age: i64,
+        offset: usize,
+        limit: usize,
+        scope: Scope,
+    ) -> Result<Value> {
+        let queue_span = self.upstream.diagnostics.span("cpu_queue_wait");
+        let permit =
+            self.cpu.clone().acquire_owned().await.map_err(|_| {
+                AppError::new("INTERNAL_ERROR", "Client reader pool is unavailable.")
+            })?;
+        drop(queue_span);
+        let queued = std::time::Instant::now();
+        let this = self.clone();
+        let player = player.to_owned();
+        let (profile, section) = (profile.map(str::to_owned), section.map(str::to_owned));
+        tokio::task::spawn_blocking(move || {
+            this.upstream
+                .diagnostics
+                .measure("worker_queue_wait", queued.elapsed().as_secs_f64() * 1000.);
+            let _permit = permit;
+            this.client_query_scoped(
+                &player,
+                profile.as_deref(),
+                section.as_deref(),
+                live,
+                age,
+                offset,
+                limit,
+                scope,
+            )
+        })
+        .await
+        .map_err(|_| {
+            AppError::new(
+                "INTERNAL_ERROR",
+                "The client observations could not be read.",
+            )
+        })?
+    }
+    /// The first page of a profile's latest observations.
+    async fn observations(
+        self: &Arc<Self>,
+        owner: &str,
+        profile: Option<&str>,
+        section: Option<&str>,
+        scope: Scope,
+    ) -> Result<Value> {
+        self.client_query_async(owner, profile, section, false, 10, 0, 50, scope)
+            .await
     }
     pub fn poll_schedule(
         &self,
@@ -74,7 +164,7 @@ impl Service {
                 "Supply the exact in-game profile name.",
             ));
         }
-        let identity=uuid(player).or_else(||self.cache.peek(&format!("v12:{}:identity:{}",self.upstream.source,player.to_lowercase()),86400000).and_then(|i|i.value["uuid"].as_str().and_then(uuid))).or_else(||self.client_query(player,Some(profile),None,false,10,0,50).ok().and_then(|c|c["player"]["uuid"].as_str().and_then(uuid))).ok_or_else(||AppError::new("SCHEDULE_IDENTITY_REQUIRED","Provide a player UUID, or first load its profile snapshot or owner collector. Configuring checks never calls an identity API."))?;
+        let identity=uuid(player).or_else(||self.cache.peek(&format!("v12:{}:identity:{}",self.upstream.source,player.to_lowercase()),86400000).and_then(|i|i.value["uuid"].as_str().and_then(uuid))).or_else(||self.client_query_scoped(player,Some(profile),None,false,10,0,50,Scope::Off).ok().and_then(|c|c["player"]["uuid"].as_str().and_then(uuid))).ok_or_else(||AppError::new("SCHEDULE_IDENTITY_REQUIRED","Provide a player UUID, or first load its profile snapshot or owner collector. Configuring checks never calls an identity API."))?;
         let owner = format!("{}:{identity}", self.upstream.source);
         let profile = profile.to_lowercase();
         let changed = match operation {
@@ -174,11 +264,11 @@ impl Service {
     }
     /// Evaluates the due checks of the `i`th profile of `stored`, described by
     /// its index `entry`, reading only the sections they check.
-    fn scheduled(
-        &self,
+    async fn scheduled(
+        self: &Arc<Self>,
         owner: &str,
         entry: &Value,
-        stored: (&snapshot::Snapshot, usize),
+        stored: (&snapshot::Snapshot<'_>, usize),
         fetched: i64,
         mode: &str,
     ) -> Result<Vec<Value>> {
@@ -191,15 +281,14 @@ impl Service {
         let mut out = vec![];
         for row in self.cache.schedule_due(&namespace, Some(&name))? {
             if row.target == "hotm_bonus_commissions" {
-                let client = self.client_query(
-                    owner,
-                    entry["name"].as_str(),
-                    Some("dailies"),
-                    false,
-                    10,
-                    0,
-                    50,
-                )?;
+                let client = self
+                    .observations(
+                        owner,
+                        entry["name"].as_str(),
+                        Some("dailies"),
+                        Scope::Requested,
+                    )
+                    .await?;
                 let dailies = stored.section(i, "dailies", fetched)?;
                 let activity = activities::reconcile(
                     at(&dailies, "data.activities"),
@@ -485,7 +574,9 @@ impl Service {
             key: &key,
             fetched_at: result.fetched_at,
         };
-        let scheduled = self.scheduled(&owner, entry, (&stored, i), fetched, mode)?;
+        let scheduled = self
+            .scheduled(&owner, entry, (&stored, i), fetched, mode)
+            .await?;
         // The sections this query reads, the sections it reads only the
         // shell of, and other parts it reads.
         let (filled, shells, parts): (&[&str], &[&str], &[&str]) = match requested {
@@ -591,8 +682,10 @@ impl Service {
                 .flatten()
                 .map(|(d, n)| (d.clone(), n.as_u64().unwrap_or(0) as usize))
                 .collect();
-            let client =
-                self.client_query(&owner, entry["name"].as_str(), None, false, 10, 0, 50)?;
+            // Its requirements only name collector observations.
+            let client = self
+                .observations(&owner, entry["name"].as_str(), None, Scope::Off)
+                .await?;
             sections["data_contract"] =
                 activities::data_contract_counted(&Value::Object(contract), &domains, &client);
             stamp(&mut sections["data_contract"], fetched);
@@ -605,19 +698,16 @@ impl Service {
                 sections[requested].take()
             };
             let mut data = original["data"].take();
-            let client = self.client_query(
-                &owner,
-                entry["name"].as_str(),
-                if requested == "dailies" {
-                    None
-                } else {
-                    Some(requested)
-                },
-                false,
-                10,
-                0,
-                50,
-            )?;
+            // Daily activities can appear in any collector observation, but in
+            // no mod cache of another section.
+            let (section, scope) = match requested {
+                "dailies" => (None, Scope::Section("dailies")),
+                "data_contract" => (Some(requested), Scope::Off),
+                _ => (Some(requested), Scope::Requested),
+            };
+            let client = self
+                .observations(&owner, entry["name"].as_str(), section, scope)
+                .await?;
             data["clientObservations"] = client.clone();
             if requested == "dailies" {
                 data["currentObservedActivities"] = json!(activities::observed_activities(&client));
@@ -628,8 +718,14 @@ impl Service {
                 ));
             }
             if requested == "mining" {
-                let client =
-                    self.client_query(&owner, entry["name"].as_str(), None, false, 10, 0, 50)?;
+                let client = self
+                    .observations(
+                        &owner,
+                        entry["name"].as_str(),
+                        Some("dailies"),
+                        Scope::Requested,
+                    )
+                    .await?;
                 let daily = activities::reconcile(
                     at(&sections, "dailies.data.activities"),
                     &client,
@@ -654,7 +750,9 @@ impl Service {
                 json!({"section":requested,"result":merge(original,json!({"data":data})),"pagination":pagination}),
             ));
         }
-        let client = self.client_query(&owner, entry["name"].as_str(), None, false, 10, 0, 50)?;
+        let client = self
+            .observations(&owner, entry["name"].as_str(), None, Scope::Overview)
+            .await?;
         let summary = overview(
             &sections,
             &read.parts.remove("overview").ok_or_else(|| {

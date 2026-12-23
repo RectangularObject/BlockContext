@@ -125,18 +125,21 @@ fn client_and_bridge_validate_sources_bounds_and_preserve_only_the_experiment_le
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
-    let r = client::Client { path: Some(path) }
-        .query(
-            id,
-            Some("Apple"),
-            Some("dailies"),
-            false,
-            10,
-            0,
-            50,
-            t + 2 * 86400000,
-        )
-        .unwrap();
+    let r = client::Client {
+        path: Some(path),
+        minecraft_config_dir: None,
+    }
+    .query(
+        id,
+        Some("Apple"),
+        Some("dailies"),
+        false,
+        10,
+        0,
+        50,
+        t + 2 * 86400000,
+    )
+    .unwrap();
     assert!(r["observations"]["experimentTracking"].is_object());
     assert_eq!(
         r["observations"]["experimentTracking"]["currentStateVerified"],

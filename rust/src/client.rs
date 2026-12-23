@@ -1,10 +1,14 @@
-use crate::{factual::map_fields, progression::pet_progress, types::*};
+use crate::{factual::map_fields, mod_caches, progression::pet_progress, types::*};
 use serde_json::{Value, json};
 use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::LazyLock,
 };
+/// Mapped fields of all observations together, and of any single one, so that
+/// a large observation leaves room for those after it.
+const MAX_FIELDS: usize = 12000;
+const MAX_OBSERVATION_FIELDS: usize = 2000;
 pub static SCHEMAS: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../fixtures/contracts/client-schemas.json")).unwrap()
 });
@@ -420,6 +424,44 @@ pub fn parse_observation(key: &str, record: &Value) -> Option<(String, Value)> {
 #[derive(Clone, Default)]
 pub struct Client {
     pub path: Option<PathBuf>,
+    /// Local Minecraft config directory with SkyBlockAPI and SkyOcean caches.
+    pub minecraft_config_dir: Option<PathBuf>,
+}
+/// Observations of one owner and profile, before their fields are mapped.
+struct Report {
+    out: Value,
+    unavailable: Value,
+    pagination: Value,
+    field_inputs: Value,
+    identity: mod_caches::Identity,
+    context: Value,
+    warnings: Vec<&'static str>,
+}
+/// The collector's unavailable response, and any owner it still matched.
+struct Uncollected {
+    response: Value,
+    identity: Option<mod_caches::Identity>,
+}
+impl From<Value> for Uncollected {
+    fn from(response: Value) -> Self {
+        Self {
+            response,
+            identity: None,
+        }
+    }
+}
+#[derive(Clone, Copy)]
+struct Page {
+    live: bool,
+    max_age: i64,
+    offset: usize,
+    limit: usize,
+}
+fn change_coverage() -> Value {
+    json!({"maximum":64,"source":"passive_owner_observations","persistentHistory":false,"removedItemsDoNotProveSale":true})
+}
+fn unavailable_response(reason: &str, live: bool) -> Value {
+    json!({"source":"client_observation","status":"unavailable","reasonCode":reason,"observations":{},"apiRequests":0,"mode":if live{"live"}else{"latest_observations"},"warnings":["Client observations are distinct from Hypixel API data. Missing observations do not mean zero or empty storage."]})
 }
 impl Client {
     #[allow(
@@ -436,6 +478,35 @@ impl Client {
         offset: usize,
         limit: usize,
         t: i64,
+    ) -> Result<Value> {
+        self.query_scoped(
+            player,
+            profile,
+            section,
+            live,
+            max_age,
+            offset,
+            limit,
+            t,
+            mod_caches::Scope::Requested,
+        )
+    }
+    /// [`Client::query`], reading only the mod caches of `scope`.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "The collector query contract with its mod cache scope"
+    )]
+    pub fn query_scoped(
+        &self,
+        player: &str,
+        profile: Option<&str>,
+        section: Option<&str>,
+        live: bool,
+        max_age: i64,
+        offset: usize,
+        limit: usize,
+        t: i64,
+        scope: mod_caches::Scope,
     ) -> Result<Value> {
         validate_player(player)?;
         if profile.is_some_and(|p| !re("^[A-Za-z][A-Za-z ]{0,31}$", p)) {
@@ -456,20 +527,164 @@ impl Client {
                 "Use maximum age 2–300 seconds and bounded pagination.",
             ));
         }
-        let unavailable = |reason: &str| json!({"source":"client_observation","status":"unavailable","reasonCode":reason,"observations":{},"apiRequests":0,"mode":if live{"live"}else{"latest_observations"},"warnings":["Client observations are distinct from Hypixel API data. Missing observations do not mean zero or empty storage."]});
+        let page = Page {
+            live,
+            max_age,
+            offset,
+            limit,
+        };
+        let collected = self.collect(player, profile, section, page, t)?;
+        let Some(dir) = self
+            .minecraft_config_dir
+            .as_ref()
+            .filter(|p| !p.as_os_str().is_empty() && scope != mod_caches::Scope::Off)
+        else {
+            return Ok(match collected {
+                Ok(report) => finish(report, page, None),
+                Err(uncollected) => uncollected.response,
+            });
+        };
+        let caches = mod_caches::load(
+            dir,
+            &mod_caches::Request {
+                player,
+                profile,
+                section,
+                scope,
+                live,
+                now: t,
+                identity: match &collected {
+                    Ok(report) => Some(&report.identity),
+                    Err(uncollected) => uncollected.identity.as_ref(),
+                },
+            },
+        )?;
+        let caches = match (caches, collected) {
+            (Ok(caches), collected) => (caches, collected),
+            (Err(_), Ok(report)) => return Ok(finish(report, page, None)),
+            (Err(_), Err(uncollected)) if self.path.is_some() => return Ok(uncollected.response),
+            (Err(reason), Err(_)) => return Ok(unavailable_response(reason, live)),
+        };
+        Ok(self.with_caches(caches.0, caches.1, page, t))
+    }
+    /// Adds dated mod cache rows to the collector's report, or reports them
+    /// alone, without replacing any collector observation.
+    fn with_caches(
+        &self,
+        caches: mod_caches::ModCaches,
+        collected: std::result::Result<Report, Uncollected>,
+        page: Page,
+        t: i64,
+    ) -> Value {
+        let Page {
+            live,
+            offset,
+            limit,
+            ..
+        } = page;
+        let mut reason = None;
+        let mut report = collected.unwrap_or_else(|uncollected| {
+            let response = uncollected.response;
+            let mut context = json!({"changesSincePreviousObservations":[],"changeCoverage":change_coverage(),"collectorCoverage":null,"collectorVersion":null,"exportedAt":response["exportedAt"],"connectedAtLastExport":false});
+            if self.path.is_some() {
+                // The reason a configured collector does not contribute.
+                context["collectorReasonCode"] = response["reasonCode"].clone();
+                if live {
+                    reason = response["reasonCode"].as_str().map(str::to_owned);
+                }
+            }
+            Report {
+                out: json!({}),
+                unavailable: json!({}),
+                pagination: json!({}),
+                field_inputs: json!({}),
+                identity: caches.identity,
+                context,
+                warnings: vec![],
+            }
+        });
+        let from_collector = !obj(&report.out).is_empty();
+        let taken = |report: &Report, key: &str| {
+            report.out.get(key).is_some() || report.unavailable.get(key).is_some()
+        };
+        let cached = !caches.rows.is_empty();
+        for row in caches.rows {
+            let key = row.key;
+            if taken(&report, &key) {
+                continue;
+            }
+            let age = (t - row.mtime).max(0);
+            let dated = json!({"observedAt":iso(row.mtime),"ageSeconds":age/1000,"readFrom":row.source,"cacheFile":row.cache_file});
+            if live {
+                report.unavailable[&key] = merge(
+                    json!({"reasonCode":"local_mod_cache_not_live_verified"}),
+                    dated,
+                );
+                continue;
+            }
+            let mut values = row.values;
+            report.field_inputs[&key] = mod_caches::known_values(&values);
+            for name in ["items", "entries"] {
+                if let Some(all) = values.get_mut(name).and_then(Value::as_array_mut) {
+                    let total = all.len();
+                    let slice = all.drain(..).skip(offset).take(limit).collect::<Vec<_>>();
+                    report.pagination[format!("{key}.{name}")] = json!({"offset":offset,"limit":limit,"total":total,"returned":slice.len(),"hasMore":offset+limit<total});
+                    values[name] = Value::Array(slice);
+                }
+            }
+            report.out[&key] = merge(
+                merge(
+                    json!({"source":row.source,"status":if age>300000{"stale"}else{"available"}}),
+                    dated,
+                ),
+                json!({"values":values,"coverage":"partial_local_mod_cache","currentStateVerified":false,"scope":row.scope}),
+            );
+        }
+        for r in caches.rejected {
+            if !taken(&report, &r.key) {
+                report.unavailable[&r.key] = json!({"reasonCode":"local_mod_cache_unreadable_or_out_of_range","readFrom":r.source,"cacheFile":r.cache_file});
+            }
+        }
+        report.warnings.extend(mod_caches::WARNINGS);
+        if !from_collector {
+            if !obj(&report.out).is_empty() {
+                reason = Some("local_mod_cache_observations".into());
+            } else if live && cached {
+                reason.get_or_insert_with(|| "local_mod_cache_not_live_verified".into());
+            }
+        }
+        finish(report, page, reason)
+    }
+    fn collect(
+        &self,
+        player: &str,
+        profile: Option<&str>,
+        section: Option<&str>,
+        page: Page,
+        t: i64,
+    ) -> Result<std::result::Result<Report, Uncollected>> {
+        let Page {
+            live,
+            max_age,
+            offset,
+            limit,
+        } = page;
+        let unavailable = |reason: &str| unavailable_response(reason, live);
         let Some(path) = self.path.as_ref() else {
-            return Ok(unavailable("collector_not_configured"));
+            return Ok(Err(unavailable("collector_not_configured").into()));
         };
         let Some(raw) = private_read(path, 1024 * 1024)
             .ok()
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| validate_snapshot(&v))
         else {
-            return Ok(unavailable("missing_or_invalid_private_snapshot"));
+            return Ok(Err(
+                unavailable("missing_or_invalid_private_snapshot").into()
+            ));
         };
         let exported = raw["exportedAt"].integer().unwrap_or(0);
         if exported > t + 5000 || t - exported > 365 * 86400000 {
-            return Ok(unavailable("snapshot_expired_or_future"));
+            return Ok(Err(unavailable("snapshot_expired_or_future").into()));
         }
         let profiles = arr(&raw["profiles"]);
         let mut matches = profiles
@@ -505,7 +720,12 @@ impl Client {
             ));
         }
         let Some(p) = matches.first() else {
-            return Ok(unavailable("no_matching_player_and_profile"));
+            return Ok(Err(unavailable("no_matching_player_and_profile").into()));
+        };
+        let identity = mod_caches::Identity {
+            uuid: p["uuid"].as_str().unwrap().to_owned(),
+            name: p["playerName"].as_str().map(str::to_owned),
+            profile: p["profileName"].as_str().unwrap().to_owned(),
         };
         let active = format!(
             "{}:{}",
@@ -514,10 +734,13 @@ impl Client {
         );
         let connected = raw["activeProfile"] == active && t - exported <= max_age * 1000;
         if live && !connected {
-            return Ok(merge(
-                unavailable("collector_not_connected_or_export_too_old"),
-                json!({"exportedAt":iso(exported)}),
-            ));
+            return Ok(Err(Uncollected {
+                response: merge(
+                    unavailable("collector_not_connected_or_export_too_old"),
+                    json!({"exportedAt":iso(exported)}),
+                ),
+                identity: Some(identity),
+            }));
         }
         let (mut out, mut unavailable_obs, mut pagination, mut field_inputs) =
             (json!({}), json!({}), json!({}), json!({}));
@@ -601,28 +824,65 @@ impl Client {
             && !has(&out, "commissionTracking")
             && !has(&out, "experimentTracking")
         {
-            return Ok(unavailable("snapshot_expired_or_future"));
+            return Ok(Err(Uncollected {
+                response: unavailable("snapshot_expired_or_future"),
+                identity: Some(identity),
+            }));
         }
-        let (mut fields, mut coverage) = (vec![], json!({}));
-        for (key, row) in obj(&out) {
-            let mapped = map_fields(
-                &field_inputs[&key],
-                &format!("client.{key}"),
-                "member",
-                12000_usize.saturating_sub(fields.len()),
-            );
-            coverage[&key] = mapped["coverage"].clone();
-            fields.extend(arr(&mapped["fields"]).into_iter().map(|f|{let name=f["path"].as_str().unwrap_or("").rsplit('.').next().unwrap_or("");let canonical=if key.starts_with("bank:"){match name{"personalBankCoins"=>Some("member.profile.bank_account"),"sharedProfileBankCoins"=>Some("profile.banking.balance"),_=>None}}else{None};merge(f,json!({"source":"client_observation","observedAt":row["observedAt"],"currentStateVerified":row["currentStateVerified"],"canonicalApiPath":canonical}))}));
-        }
-        let total = fields.len();
-        let fields = fields
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .collect::<Vec<_>>();
-        pagination["fields"] = json!({"offset":offset,"limit":limit,"total":total,"returned":fields.len(),"hasMore":offset+limit<total});
-        Ok(
-            json!({"changesSincePreviousObservations":arr(&p["changes"]).into_iter().filter(|c|c["observedAt"].integer().is_some_and(|n|n<=t&&t-n<86400000)).collect::<Vec<_>>(),"changeCoverage":{"maximum":64,"source":"passive_owner_observations","persistentHistory":false,"removedItemsDoNotProveSale":true},"fields":fields,"fieldCoverage":coverage,"source":"client_observation","status":if obj(&out).is_empty(){"unavailable"}else{"partial"},"reasonCode":if obj(&out).is_empty(){"no_valid_recent_observations"}else{"owner_visible_observations"},"player":{"uuid":p["uuid"],"name":p["playerName"]},"profile":{"name":p["profileName"]},"mode":if live{"live"}else{"latest_observations"},"apiRequests":0,"maxAgeSeconds":max_age,"unavailableObservations":unavailable_obs,"pagination":pagination,"collectorCoverage":{"evictedObservations":raw["evictedObservations"].unsigned().unwrap_or(0),"exportIntervalMs":raw["exportIntervalMs"].unsigned().unwrap_or(5000),"onlyReceivedVisibleState":true,"completeProfile":false},"collectorVersion":raw["collectorVersion"],"exportedAt":iso(exported),"connectedAtLastExport":raw["activeProfile"]==active&&t-exported<45000,"observations":out,"warnings":["Owner-only client observations; they are not Hypixel API responses or independently verified values.","Timers are remaining time when observed, not a live countdown. Gameplay can pause effects.","Current inventory, owner state, selected item attributes and displayed HUD/tab/sidebar facts are passive. Server-unsent fields still require a viewed menu or remain unknown. Unviewed storage and minions remain unknown. Ordinary game observations expire after 24 hours; the latest partial commission and experiment ledgers remain available as dated evidence for up to 365 days. Each key retains only its latest observation."]}),
-        )
+        Ok(Ok(Report {
+            out,
+            unavailable: unavailable_obs,
+            pagination,
+            field_inputs,
+            identity,
+            warnings: vec![
+                "Owner-only client observations; they are not Hypixel API responses or independently verified values.",
+                "Timers are remaining time when observed, not a live countdown. Gameplay can pause effects.",
+                "Current inventory, owner state, selected item attributes and displayed HUD/tab/sidebar facts are passive. Server-unsent fields still require a viewed menu or remain unknown. Unviewed storage and minions remain unknown. Ordinary game observations expire after 24 hours; the latest partial commission and experiment ledgers remain available as dated evidence for up to 365 days. Each key retains only its latest observation.",
+            ],
+            context: json!({"changesSincePreviousObservations":arr(&p["changes"]).into_iter().filter(|c|c["observedAt"].integer().is_some_and(|n|n<=t&&t-n<86400000)).collect::<Vec<_>>(),"changeCoverage":change_coverage(),"collectorCoverage":{"evictedObservations":raw["evictedObservations"].unsigned().unwrap_or(0),"exportIntervalMs":raw["exportIntervalMs"].unsigned().unwrap_or(5000),"onlyReceivedVisibleState":true,"completeProfile":false},"collectorVersion":raw["collectorVersion"],"exportedAt":iso(exported),"connectedAtLastExport":raw["activeProfile"]==active&&t-exported<45000}),
+        }))
     }
+}
+/// The response of a report, with its game fields mapped and paginated.
+fn finish(mut report: Report, page: Page, reason: Option<String>) -> Value {
+    let Page {
+        live,
+        max_age,
+        offset,
+        limit,
+    } = page;
+    let (mut fields, mut coverage) = (vec![], json!({}));
+    for (key, row) in obj(&report.out) {
+        let mapped = map_fields(
+            &report.field_inputs[&key],
+            &format!("client.{key}"),
+            "member",
+            MAX_FIELDS
+                .saturating_sub(fields.len())
+                .min(MAX_OBSERVATION_FIELDS),
+        );
+        coverage[&key] = mapped["coverage"].clone();
+        fields.extend(arr(&mapped["fields"]).into_iter().map(|f|{let name=f["path"].as_str().unwrap_or("").rsplit('.').next().unwrap_or("");let canonical=if key.starts_with("bank:"){match name{"personalBankCoins"=>Some("member.profile.bank_account"),"sharedProfileBankCoins"=>Some("profile.banking.balance"),_=>None}}else{None};merge(f,json!({"source":row["source"],"observedAt":row["observedAt"],"currentStateVerified":row["currentStateVerified"],"canonicalApiPath":canonical}))}));
+    }
+    let total = fields.len();
+    let fields = fields
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .collect::<Vec<_>>();
+    report.pagination["fields"] = json!({"offset":offset,"limit":limit,"total":total,"returned":fields.len(),"hasMore":offset+limit<total});
+    let observed = !obj(&report.out).is_empty();
+    let reason = reason.unwrap_or_else(|| {
+        if observed {
+            "owner_visible_observations"
+        } else {
+            "no_valid_recent_observations"
+        }
+        .into()
+    });
+    merge(
+        report.context,
+        json!({"fields":fields,"fieldCoverage":coverage,"source":"client_observation","status":if observed{"partial"}else{"unavailable"},"reasonCode":reason,"player":{"uuid":report.identity.uuid,"name":report.identity.name},"profile":{"name":report.identity.profile},"mode":if live{"live"}else{"latest_observations"},"apiRequests":0,"maxAgeSeconds":max_age,"unavailableObservations":report.unavailable,"pagination":report.pagination,"observations":report.out,"warnings":report.warnings}),
+    )
 }

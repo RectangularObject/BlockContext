@@ -21,7 +21,7 @@ export class ProfileService {
     validatePlayer(player);if(!/^[A-Za-z][A-Za-z ]{0,31}$/.test(profile))throw new AppError('INVALID_SCHEDULE','Supply the exact in-game profile name.');
     let uuid=uuidValue(player);
     if(!uuid){const identity=this.cache.peek<{uuid:string}>(`v12:${this.upstream.source}:identity:${player.toLowerCase()}`,86400000);uuid=identity?.value.uuid??null;}
-    if(!uuid){const client=await this.client.query(player,profile);const value=client.player as JsonObject|undefined;uuid=typeof value?.uuid==='string'?uuidValue(value.uuid):null;}
+    if(!uuid){const client=await this.client.query(player,profile,undefined,{modCaches:'none'});const value=client.player as JsonObject|undefined;uuid=typeof value?.uuid==='string'?uuidValue(value.uuid):null;}
     if(!uuid)throw new AppError('SCHEDULE_IDENTITY_REQUIRED','Provide a player UUID, or first load its profile snapshot or owner collector. Configuring checks never calls an identity API.');
     const owner=this.upstream.source+':'+uuid,name=profile.toLowerCase();let changed:unknown=null;
     if(operation==='set'){if(!id||!target||!cadence)throw new AppError('INVALID_SCHEDULE','Set requires id, target and cadence.');changed=this.cache.pollSchedules.set(owner,name,id,target,cadence);}
@@ -82,7 +82,7 @@ export class ProfileService {
     const uuid = identity.value.uuid;
     const ownerDue=page.mode==='snapshot'?this.cache.pollSchedules.due(namespace+':'+uuid):[];
     const dueApiCheck=ownerDue.some(r=>r.target!=='hotm_bonus_commissions'&&(!requestedProfile||uuidValue(requestedProfile)||r.profile===requestedProfile.toLowerCase()));
-    const result = await this.cache.snapshot<ProfileSet>(`${cacheNamespace}:profiles:${uuid}`, dueApiCheck?0:300_000, 1800_000, async () => {
+    const result = await this.cache.snapshot<ProfileSet>(`v14:${namespace}:profiles:${uuid}`, dueApiCheck?0:300_000, 1800_000, async () => {
       const raw = await this.upstream.profiles(uuid);
       const retrievedAt = this.now();
       let catalog: JsonObject = {};
@@ -160,15 +160,18 @@ export class ProfileService {
     if(requestedSection==='data_contract'){
       // Assemble per request: shared endpoint data and member Greenhouse facts
       // have different scopes and retrieval times and must not enter each other's cache.
-      selected!.sections.data_contract=dataContract({...selected!.sections,garden},await this.client.query(uuid,selected!.name));
+      // Its requirements only name collector observations.
+      selected!.sections.data_contract=dataContract({...selected!.sections,garden},await this.client.query(uuid,selected!.name,undefined,{modCaches:'none'}));
       stampObservedAt(selected!.sections.data_contract,result.value.retrievedAt);
     }
     if (requestedSection) {
       const original = requestedSection === 'garden' ? garden : selected!.sections[requestedSection];
       const data = { ...original.data };
-      if (requestedSection) data.clientObservations=await this.client.query(uuid,selected!.name,requestedSection==='dailies'?undefined:requestedSection as ClientSection);
+      // Daily activities can appear in any collector observation, but in no mod
+      // cache of another section.
+      data.clientObservations=await this.client.query(uuid,selected!.name,requestedSection==='dailies'?undefined:requestedSection,{modCaches:requestedSection==='data_contract'?'none':requestedSection});
       if(requestedSection==='dailies'){data.currentObservedActivities=observedActivities(data.clientObservations as JsonObject);data.activities=reconcileDailyActivities(data.activities as JsonObject[],data.clientObservations as JsonObject,this.now());}
-      if(requestedSection==='mining'){const client=await this.client.query(uuid,selected!.name);const daily=reconcileDailyActivities(selected!.sections.dailies.data.activities as JsonObject[],client,this.now()).find(a=>a.activityId==='hotm_bonus_commissions')!;data.commissions={...(data.commissions as JsonObject),apiDailyBonusesRemaining:null,dailyBonusesRemaining:daily.remainingCharges,reasonCode:daily.reasonCode??'not_exposed_in_verified_profile_fields',daily};}
+      if(requestedSection==='mining'){const client=await this.client.query(uuid,selected!.name,'dailies');const daily=reconcileDailyActivities(selected!.sections.dailies.data.activities as JsonObject[],client,this.now()).find(a=>a.activityId==='hotm_bonus_commissions')!;data.commissions={...(data.commissions as JsonObject),apiDailyBonusesRemaining:null,dailyBonusesRemaining:daily.remainingCharges,reasonCode:daily.reasonCode??'not_exposed_in_verified_profile_fields',daily};}
       if(requestedSection==='foraging')data.whispers=withDisplayedWhispers(data.whispers as JsonObject,data.clientObservations as JsonObject);
       const pagination: JsonObject = {};
       for (const [key, value] of Object.entries(data)) {
@@ -218,7 +221,7 @@ export class ProfileService {
       return { metadata, player: identity.value, profile, availableProfiles, section: requestedSection, result: { ...original, data:paged }, pagination,scheduledChecks };
     }
     const summary: JsonObject = {};
-    summary.clientObservations=await this.client.query(uuid,selected!.name);
+    summary.clientObservations=await this.client.query(uuid,selected!.name,undefined,{modCaches:'overview'});
     for (const name of ['stats', 'skills', 'currencies', 'slayers', 'dungeons'] as const) summary[name] = name==='dungeons'?{...selected!.sections.dungeons,data:{...selected!.sections.dungeons.data,recentRuns:undefined,treasureChests:undefined,types:Object.fromEntries(Object.entries(selected!.sections.dungeons.data.types as JsonObject).map(([k,v])=>[k,{...(v as JsonObject),bestRuns:undefined}]))}}:selected!.sections[name];
     summary.mining={status:selected!.sections.mining.status,heartOfTheMountain:{...(selected!.sections.mining.data.heartOfTheMountain as JsonObject),nodes:undefined,nodesInOverview:false},powders:selected!.sections.mining.data.powders,forgeJobs:selected!.sections.mining.data.forgeJobs,goldCollection:selected!.sections.mining.data.goldCollection};
     summary.foraging={status:selected!.sections.foraging.status,heartOfTheForest:{...(selected!.sections.foraging.data.heartOfTheForest as JsonObject),nodes:undefined,nodesInOverview:false},whispers:withDisplayedWhispers(selected!.sections.foraging.data.whispers as JsonObject,summary.clientObservations as JsonObject)};

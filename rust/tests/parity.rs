@@ -110,5 +110,10 @@ fn synthetic_reference_parity() {
             other => panic!("Unmapped fixture {other}"),
         };
         compare(&result, &c["result"], &format!("Case {i} {}", c["name"]));
+        // Both services write a pet's progression in the same property order.
+        if c["name"] == "pet_progress" {
+            let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+            assert_eq!(keys(&result), keys(&c["result"]), "Case {i} key order");
+        }
     }
 }
