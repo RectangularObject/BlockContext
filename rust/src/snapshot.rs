@@ -44,7 +44,7 @@ pub const LAYOUT: &str = "profile_parts_v1";
 /// The key differs from those of earlier layouts, so a snapshot stored by an
 /// earlier version is never read: it is a miss, and expires on its own.
 pub fn cache_key(namespace: &str, owner: &str) -> String {
-    format!("v13:{namespace}:profile-parts:{owner}")
+    format!("v14:{namespace}:profile-parts:{owner}")
 }
 
 /// Prepares the stored form of an owner's raw `profiles`, retrieved at

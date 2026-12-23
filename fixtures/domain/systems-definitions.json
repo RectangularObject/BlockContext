@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO",
   "revision": "79c0356d2117e40f1d75c06861126ebaa38c5af6",
-  "reviewedAt": "2026-10-11",
+  "reviewedAt": "2026-12-23",
   "liveGameRulesVerified": false,
   "trees": {
     "mining": {
@@ -35,6 +35,7 @@
           "x": 1,
           "y": 8,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "MITHRIL",
           "item": "(api level0)",
           "cost": "",
@@ -96,6 +97,7 @@
           "x": 5,
           "y": 8,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "MITHRIL",
           "item": "(api level0)",
           "cost": "",
@@ -105,7 +107,7 @@
             "§6Pickaxe Ability: Pickobulus",
             "§7Throw your pickaxe to create an",
             "§7explosion on impact, mining all ores",
-            "§7within a §a2 §7block radius.",
+            "§7within a §a3 §7block radius.",
             "§8Cooldown: §a{stat}s"
           ]
         },
@@ -149,7 +151,7 @@
           "maxLevel": 20,
           "powder": "MITHRIL",
           "item": "(npi level0 maxLevel)",
-          "cost": "(pow (+ level 2) 4)",
+          "cost": "(pow (+ level 2) 3.2)",
           "stat": "(if (lt level 20) (+ 10 (* level 0.5)) 30)",
           "lore": [
             "§7Decreases the time it takes to forge",
@@ -213,7 +215,7 @@
           "maxLevel": 200,
           "powder": "GEMSTONE",
           "item": "(npi level0 maxLevel)",
-          "cost": "(pow (+ level 2) 2.2)",
+          "cost": "(pow (+ level 2) 2.17883)",
           "stat": "(+ 50 (/ (* (- level 1) 350) 199))",
           "lore": [
             "§7Grants §e+{stat} Mining Spread§7 when",
@@ -288,16 +290,16 @@
           "x": 3,
           "y": 5,
           "maxLevel": 10,
-          "powder": "(if (lt level 4) MITHRIL (if (lt level 8) GEMSTONE GLACITE))",
+          "powder": "(if (lt nextLevel 4) MITHRIL (if (lt nextLevel 8) GEMSTONE GLACITE))",
           "item": ":REDSTONE_BLOCK",
-          "cost": "(list.at (list.new 0 50000 100000 200000 300000 400000 600000 750000 1000000 1250000 0) level)",
+          "cost": "(list.at (list.new 0 50000 100000 200000 300000 400000 500000 750000 1000000 1250000 0) level)",
           "lore": [
             {
-              "text": "§7§8+§c1 Pickaxe Ability Level",
+              "text": "§8+§51 Token of the Mountain",
               "onlyIf": "(gt level 0)"
             },
             {
-              "text": "§7§8+§a1 Forge Slot",
+              "text": "§7§8+§c1 Pickaxe Ability Level",
               "onlyIf": "(gt level 1)"
             },
             {
@@ -358,6 +360,7 @@
           "x": 0,
           "y": 4,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "GEMSTONE",
           "item": "(api level0)",
           "cost": "0",
@@ -397,7 +400,7 @@
           "maxLevel": 40,
           "powder": "GEMSTONE",
           "item": "(npi level0 maxLevel)",
-          "cost": "(pow (+ level 2) 3.7)",
+          "cost": "(pow (+ level 2) 3.07)",
           "statFishingSpeed": "(+ (* level 0.5) 5)",
           "statSeaCreatureChance": "(+ (* level 0.1) 1)",
           "lore": [
@@ -444,7 +447,7 @@
           "item": "(npi level0 maxLevel)",
           "cost": "(pow (+ level 2) 4)",
           "statChance": "(+ (* level 4) 16)",
-          "statLocks": "(round (+ (/ level 5) 1))",
+          "statLocks": "(floor (+ (/ level 5) 1))",
           "lore": [
             "§7Boosts the chance to find treasure",
             "§7chests while mining in the §5Crystal",
@@ -457,6 +460,7 @@
           "x": 6,
           "y": 4,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "GEMSTONE",
           "item": "(api level0)",
           "cost": "",
@@ -534,8 +538,8 @@
           "item": "(npi level0 maxLevel)",
           "cost": "0",
           "lore": [
-            "§7Grants §b+30 Magic Find§7 on all §bMining",
-            "§bIslands§7."
+            "§7Grants §a+1 §7drop when completing the",
+            "§5Crystal Nucleus§7."
           ]
         },
         "no_stone_unturned": {
@@ -662,6 +666,7 @@
           "x": 0,
           "y": 0,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "GLACITE",
           "item": "(api level0)",
           "cost": "0",
@@ -752,6 +757,7 @@
           "x": 6,
           "y": 0,
           "maxLevel": 1,
+          "isAbility": true,
           "powder": "GLACITE",
           "item": "(api level0)",
           "cost": "0",
@@ -1022,7 +1028,7 @@
           "x": 3,
           "y": 3,
           "maxLevel": 5,
-          "powder": "(if (lt level 3) FOREST_WHISPERS (if (lt level 5) DESERT_WHISPERS))",
+          "powder": "(if (lt nextLevel 4) FOREST_WHISPERS DESERT_WHISPERS)",
           "item": "(if (= level0 maxLevel) :MANGROVE_WOOD :MANGROVE_ROOTS)",
           "cost": "(list.at (list.new 0 50000 100000 200000 300000 0) level)",
           "statTokens": "(if (= level 5) 2 1)",
@@ -3197,6 +3203,16 @@
         "shardId": "L49"
       },
       {
+        "bazaarName": "SHARD_PACKMASTER",
+        "displayName": "Packmaster",
+        "rarity": "LEGENDARY",
+        "internalName": "ATTRIBUTE_SHARD_FRAGMENT_EXTRACT;1",
+        "abilityName": "Fragment Extract",
+        "alignment": "Combat",
+        "family": [],
+        "shardId": "L51"
+      },
+      {
         "bazaarName": "SHARD_FLORA",
         "displayName": "Flora",
         "rarity": "LEGENDARY",
@@ -3671,7 +3687,7 @@
         "displayName": "Ladybug",
         "rarity": "RARE",
         "internalName": "ATTRIBUTE_SHARD_PRETTY_CLOTHES;1",
-        "abilityName": "Visitor Copper",
+        "abilityName": "Visitor Brass",
         "alignment": "Forest",
         "family": [
           "Bug"
@@ -5190,7 +5206,8 @@
         ],
         "shardId": "U97"
       }
-    ]
+    ],
+    "revision": "e36b8e31069877fcd426f2c2b237b3c2c8799a32"
   },
   "bestiary": {
     "brackets": {

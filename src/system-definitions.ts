@@ -9,7 +9,7 @@ export function ruleNumber(expression:unknown,variables:Record<string,number>):n
  type Ast=string|Ast[];
  function parse(depth=0):Ast {if(depth>20||--budget<0)throw Error();const token=tokens[cursor++];if(!token)throw Error();if(token==='('){const list:Ast[]=[];while(tokens[cursor]!==')'){if(cursor>=tokens.length)throw Error();list.push(parse(depth+1));}cursor++;return list;}if(token===')')throw Error();return token;}
  function calc(ast:Ast,depth=0):unknown {
-  if(--budget<0||depth>20)throw Error();if(typeof ast==='string'){if(/^-?\d+(?:\.\d+)?$/.test(ast))return Number(ast);if(ast in variables)return variables[ast];if(/^[A-Z_]+$/.test(ast))return ast;throw Error();}
+  if(--budget<0||depth>20)throw Error();if(typeof ast==='string'){const quoted=/^"(?:(-?\d+(?:\.\d+)?)|([A-Z_]+))"$/.exec(ast);if(quoted)return quoted[1]!==undefined?Number(quoted[1]):quoted[2];if(/^-?\d+(?:\.\d+)?$/.test(ast))return Number(ast);if(ast in variables)return variables[ast];if(/^[A-Z_]+$/.test(ast))return ast;throw Error();}
   const [op,...args]=ast;if(typeof op!=='string')throw Error();
   if(op==='if'){if(args.length!==3)throw Error();return calc(args[calc(args[0]!,depth+1)?1:2]!,depth+1);}
   const values=args.map(v=>calc(v,depth+1)),ns=values as number[];
@@ -20,12 +20,16 @@ export function ruleNumber(expression:unknown,variables:Record<string,number>):n
  }
  try{const ast=parse();if(cursor!==tokens.length)return null;const value=calc(ast);return typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=1e15?value:typeof value==='string'?value:null;}catch{return null;}
 }
+/** The variable reference expressions use for each tree's core node level. */
+const CORE_VARIABLES={mining:['potm','core_of_the_mountain'],foraging:['cotf','center_of_the_forest']} as const;
+function nodeLevel(value:unknown):number|null {const n=number(value);return n!==null&&Number.isInteger(n)&&n>=0?n:null;}
 export function treeNodes(kind:'mining'|'foraging',presets:[string,unknown][],tier:number|null):JsonObject[] {
  const refs=object(at(definitions,'trees',kind,'perks'));
+ const [coreVariable,coreId]=CORE_VARIABLES[kind],primaryCore=nodeLevel(at(presets.find(([preset])=>preset===kind)?.[1],coreId));
  return presets.flatMap(([preset,raw])=>{
-  const levels=object(raw),ids=new Set([...Object.keys(refs),...Object.keys(levels).filter(k=>!k.startsWith('toggle_'))]);
+  const levels=object(raw),core=nodeLevel(levels[coreId])??primaryCore??0,ids=new Set([...Object.keys(refs),...Object.keys(levels).filter(k=>!k.startsWith('toggle_'))]);
   return [...ids].filter(id=>/^[a-z0-9_]{1,64}$/.test(id)).map(id=>{
-   const def=object(refs[id]),reported=number(levels[id]),level=reported!==null&&Number.isInteger(reported)&&reported>=0?reported:null,max=number(def.maxLevel),vars={level:Math.max(1,level??0),level0:level??0,maxLevel:max??0,hotm:tier??0};
+   const def=object(refs[id]),level=nodeLevel(levels[id]),max=number(def.maxLevel),vars={level:Math.max(1,level??0),nextLevel:Math.max(1,level??0)+1,level0:level??0,maxLevel:max??0,hotm:tier??0,[coreVariable]:core};
    const evaluated=Object.fromEntries(Object.entries(def).filter(([k])=>k.startsWith('stat')).map(([k,v])=>[k,level===null?null:ruleNumber(v,vars)]));
    const cost=level!==null&&level>0&&max!==null&&level<max?ruleNumber(def.cost,vars):null;
    const powder=typeof def.powder==='string'&&def.powder.startsWith('(')?ruleNumber(def.powder,vars):text(def.powder);

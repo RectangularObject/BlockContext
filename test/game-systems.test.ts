@@ -11,12 +11,12 @@ import {DemoUpstream} from '../src/demo.js';
 
 test('modern skill trees use separate cumulative HotM and HotF curves, not ordinary skills',()=>{
  const s=gameSystems({skill_tree:{experience:{mining:42780,foraging:1900},nodes:{mining:{mining_speed:20,toggle_mining_speed:true},foraging:{sweep:13}},tokens_spent:{mountain:7,forest:1}}},{});
- assert.equal(at(s.mining.data,'heartOfTheMountain','level','value'),4);assert.equal(at(s.mining.data,'heartOfTheMountain','experienceToNextTier','value'),17220);
+ assert.equal(at(s.mining.data,'heartOfTheMountain','level','value'),4);assert.equal(at(s.mining.data,'heartOfTheMountain','experienceToNextTier','value'),54220);
  assert.equal(at(s.foraging.data,'heartOfTheForest','level','value'),1);assert.equal(at(s.foraging.data,'heartOfTheForest','experienceToNextTier','value'),1100);
  assert.equal(at(s.mining.data,'heartOfTheMountain','tokensAvailable','status'),'unknown');assert.equal((at(s.mining.data,'heartOfTheMountain','nodes') as {enabled:boolean}[])[0]?.enabled,true);
 });
 test('legacy, capped and invalid tree XP preserve coverage without fabricated node rules',()=>{
- for(const [xp,expected] of [[0,1],[400000,10],[500000,10],[-1,null],[NaN,null]] as const){const s=gameSystems({mining_core:{experience:xp,nodes:{mining_speed:0}},mining:{}},{});assert.equal(at(s.mining.data,'heartOfTheMountain','level','value'),expected);assert.equal(at(s.mining.data,'heartOfTheMountain','nodesCoverage','definitionsAvailable'),true);}
+ for(const [xp,expected] of [[0,1],[400000,7],[1246999,9],[1247000,10],[1500000,10],[-1,null],[NaN,null]] as const){const s=gameSystems({mining_core:{experience:xp,nodes:{mining_speed:0}},mining:{}},{});assert.equal(at(s.mining.data,'heartOfTheMountain','level','value'),expected);assert.equal(at(s.mining.data,'heartOfTheMountain','nodesCoverage','definitionsAvailable'),true);}
  const s=gameSystems({},{});assert.equal(s.mining.status,'unavailable');assert.equal(at(s.mining.data,'heartOfTheMountain','experience','status'),'unknown');
 });
 test('daily evidence is not completion and absent powder, balances and trap counts are not zero',()=>{
@@ -45,4 +45,53 @@ test('Dungeon total entries preserve floor counts and recent runs omit other ide
 test('new factual section lists paginate while unsupported personal-data views are absent',async()=>{
  const up=new DemoUpstream(),original=up.profiles.bind(up);up.profiles=async uuid=>{const p=await original(uuid);const m=(p[0]!.members as Record<string,Record<string,unknown>>)[uuid]!;m.skill_tree={experience:{mining:0},nodes:{mining:Object.fromEntries(Array.from({length:12},(_,i)=>['node_'+i,i]))}};return p;};const cache=new RequestCache(':memory:');
  try{const service=new ProfileService(up,cache);const q=await service.query('DemoPlayer','Strawberry','mining',{offset:2,limit:3});assert.equal(at(q,'pagination','heartOfTheMountain.nodes','total'),58);assert.equal((at(q,'result','data','heartOfTheMountain','nodes') as unknown[]).length,3);await assert.rejects(()=>service.query('DemoPlayer','Strawberry','goal_plan' as never));assert.equal(at(await service.query('DemoPlayer','Strawberry','quests'),'result','data','objectives') instanceof Array,true);}finally{cache.close();}
+});
+type Row=Record<string,unknown>;
+const node=(s:ReturnType<typeof gameSystems>,id:string,preset='mining')=>(at(s[preset.startsWith('mining')?'mining':'foraging'].data,preset.startsWith('mining')?'heartOfTheMountain':'heartOfTheForest','nodes') as Row[]).find(n=>n.id===id&&n.preset===preset)!;
+test('tree curves are cumulative and tier plus core tokens match the reviewed rewards',()=>{
+ const s=gameSystems({skill_tree:{experience:{mining:230890,foraging:32840},nodes:{mining:{core_of_the_mountain:3},foraging:{center_of_the_forest:5}},tokens_spent:{mountain:10,forest:1}}},{}),m=at(s.mining.data,'heartOfTheMountain'),f=at(s.foraging.data,'heartOfTheForest');
+ assert.deepEqual([at(m,'level','value'),at(m,'experienceIntoTier','value'),at(m,'experienceToNextTier','value'),at(m,'tokensEarned','value'),at(m,'tokensAvailable','value')],[6,33890,116110,12,2]);
+ assert.deepEqual([at(f,'level','value'),at(f,'experienceIntoTier','value'),at(f,'experienceToNextTier','value')],[3,20840,4160]);
+ const mid=at(gameSystems({skill_tree:{experience:{mining:42780}}},{}).mining.data,'heartOfTheMountain');assert.equal(at(mid,'experienceIntoTier','value'),5780);
+ const cap=at(gameSystems({skill_tree:{experience:{foraging:547000},nodes:{foraging:{center_of_the_forest:5}}}},{}).foraging.data,'heartOfTheForest');assert.equal(at(cap,'atCap'),true);assert.equal(at(cap,'tokensEarned','value'),17);
+});
+test('forge slots follow the HotM tier and stay unknown without it',()=>{
+ for(const [xp,slots] of [[0,0],[3000,2],[230890,6],[347000,7],[1247000,7]] as const)assert.equal(at(gameSystems({skill_tree:{experience:{mining:xp}}},{}).mining.data,'forgeSlots','value'),slots);
+ assert.equal(at(gameSystems({},{}).mining.data,'forgeSlots','status'),'unknown');
+});
+test('powder is a pool less the active spend, with titanium only when reported',()=>{
+ const powders=(mining_core:Row)=>gameSystems({mining_core},{}).mining.data.powders as Row[];
+ const all=powders({powder_mithril:1000,powder_spent_mithril:400,powder_mithril_total:9999,powder_gemstone:50,powder_glacite:0,powder_titanium:75,powder_spent_titanium:100});
+ assert.deepEqual(all.map(p=>[p.type,at(p,'available','value'),at(p,'available','reasonCode')]),[['mithril',600,null],['gemstone',null,'powder_spent_not_exposed'],['glacite',0,null],['titanium',0,null]]);
+ assert.equal(at(all[0],'totalPool','value'),1000);assert.deepEqual(all[0]!.reportedPowder,all[0]!.totalPool);assert.equal(at(all[0],'legacyReportedTotal','value'),9999);assert.equal(at(all[0],'reportedTotal','authoritative'),false);
+ const none=powders({powder_spent_mithril:5});assert.equal(none.length,3);assert.equal(at(none[0],'available','reasonCode'),'not_exposed_or_not_verified');
+ for(const key of ['powder_titanium','powder_titanium_total','powder_spent_titanium'])assert.equal(powders({[key]:0}).length,4);
+});
+test('nucleus runs come from leveling completions, with the older counter only as a fallback',()=>{
+ const nucleus=(m:Row)=>at(gameSystems(m,{}).mining.data,'nucleus'),runs={leveling:{completions:{NUCLEUS_RUNS:12}}};
+ assert.equal(at(nucleus({...runs,mining_core:{nucleus:4}}),'value'),12);
+ assert.equal(at(nucleus({mining_core:{nucleus:4}}),'source'),'member.mining_core.nucleus');
+ assert.equal(at(nucleus({}),'source'),'member.leveling.completions.NUCLEUS_RUNS');assert.equal(at(nucleus({}),'status'),'unknown');
+});
+test('attribute levels derive from syphoned stacks under any shard name',()=>{
+ const hunting=(stacks:unknown)=>gameSystems({attributes:{stacks}},{}).hunting.data;
+ const data=hunting({nature_elemental:95,C1:96,shard_grove:500,FRAGMENT_EXTRACT:3,packmaster:0,visitor_brass:1,not_a_shard:4,negative:-1,half:1.5,'bad key':1}),entries=at(data,'attributeLevels','entries') as Row[],by=(id:string)=>entries.find(e=>e.id===id)!;
+ assert.equal(data.reasonCode,'effective_stats_not_calculated');assert.equal(data.effectiveStats,null);
+ assert.deepEqual([by('nature_elemental').level,by('nature_elemental').toNextLevel,by('nature_elemental').intoCurrentLevel,by('nature_elemental').shardId],[9,1,23,'C1']);
+ assert.deepEqual([by('C1').level,by('C1').atCap,by('C1').toNextLevel,by('C1').toMaxLevel],[10,true,null,0]);assert.equal(by('shard_grove').level,10);
+ assert.deepEqual([by('FRAGMENT_EXTRACT').level,by('FRAGMENT_EXTRACT').toMaxLevel,by('FRAGMENT_EXTRACT').bazaarName],[3,21,'SHARD_PACKMASTER']);assert.equal(by('packmaster').level,0);assert.equal(by('visitor_brass').shardId,'R43');
+ assert.equal(by('not_a_shard').status,'unknown');assert.equal(by('not_a_shard').level,null);
+ assert.deepEqual(at(data,'attributeLevels','coverage'),{totalStacks:10,resolved:6,unresolved:4});
+ for(const stacks of [undefined,null,[],5]){assert.equal(hunting(stacks).attributeLevels,null);assert.equal(hunting(stacks).reasonCode,'stack_counts_are_not_verified_effective_attribute_levels');}
+ assert.deepEqual(at(hunting({}),'attributeLevels','entries'),[]);
+});
+test('core next-level currencies and pickaxe abilities follow the core level of each preset',()=>{
+ const core=(level:number)=>at(node(gameSystems({skill_tree:{nodes:{mining:{core_of_the_mountain:level}}}},{}),'core_of_the_mountain'),'nextLevelCost');
+ for(const [level,currency,amount] of [[2,'MITHRIL',100000],[3,'GEMSTONE',200000],[6,'GEMSTONE',500000],[7,'GLACITE',750000]] as const){assert.equal(at(core(level),'currency'),currency);assert.equal(at(core(level),'amount'),amount);}
+ const forest=(level:number)=>at(node(gameSystems({skill_tree:{nodes:{foraging:{center_of_the_forest:level}}}},{}),'center_of_the_forest','foraging'),'nextLevelCost','currency');
+ assert.deepEqual([1,2,3,4].map(forest),['FOREST_WHISPERS','FOREST_WHISPERS','DESERT_WHISPERS','DESERT_WHISPERS']);
+ const s=gameSystems({skill_tree:{nodes:{mining:{core_of_the_mountain:1,pickobulus:1},mining_2:{core_of_the_mountain:2,pickobulus:1},mining_3:{pickobulus:1}}}},{});
+ assert.deepEqual(['mining','mining_2','mining_3'].map(p=>at(node(s,'pickobulus',p),'effects','stat')),[60,50,60]);
+ for(const id of ['mining_speed_boost','pickobulus','anomalous_desire','maniac_miner','gemstone_infusion','sheer_force'])assert.equal(node(s,id).isAbility,true);
+ assert.equal(at(node(gameSystems({mining_core:{nodes:{pickobulus:1}}},{}),'pickobulus'),'effects','stat'),60);
 });

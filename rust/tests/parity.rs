@@ -74,6 +74,7 @@ fn synthetic_reference_parity() {
             "slayers" => progression::slayers(&a[0]),
             "buffs" => progression::buffs(&a[0]),
             "whispers" => systems::whispers(&a[0]),
+            "displayed_whispers" => systems::with_displayed_whispers(&a[0], &a[1]),
             "game_systems" => systems::game_systems(&a[0], &a[1]),
             "rule_number" => systems::rule_number(
                 &a[0],

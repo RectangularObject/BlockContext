@@ -92,7 +92,7 @@ static UNITS: LazyLock<[(Regex, &'static str); 5]> = LazyLock::new(|| {
         ),
         (r"(?:experience|\.xp|_xp|\.exp)$", "XP"),
         (
-            r"(?:powder_(?:mithril|gemstone|glacite)(?:_total)?|powder_spent_(?:mithril|gemstone|glacite))$",
+            r"(?:powder_(?:mithril|gemstone|glacite|titanium)(?:_total)?|powder_spent_(?:mithril|gemstone|glacite|titanium))$",
             "powder",
         ),
         (r"(?:\.collection\.[A-Z0-9_:]+|\.amount_owned)$", "items"),
@@ -288,14 +288,21 @@ impl FieldMap {
 pub fn expand_field(entry: &Value, scope: &str) -> Value {
     describe_field(entry[0].as_str().unwrap_or(""), entry.get(1), scope)
 }
-/// The domain a compact field entry belongs to.
+/// The domain a compact field entry of a profile or account belongs to.
 pub fn field_domain(entry: &Value) -> &'static str {
     domain_of(entry[0].as_str().unwrap_or(""))
 }
 fn describe_field(path: &str, value: Option<&Value>, scope: &str) -> Value {
+    // Item attribute paths are not member paths, so profile domain roots do
+    // not apply to them.
+    let domain = if scope == "item" {
+        "equipment"
+    } else {
+        domain_of(path)
+    };
     let record = |v: &Value, extra: Value| {
         merge(
-            json!({"path":path,"status":if v.is_null(){"unknown"}else{"known"},"value":v,"domain":domain_of(path),"scope":scope,"unit":unit(path),"observedAt":"see_response_metadata.retrievedAt","gameUpdatedAt":null}),
+            json!({"path":path,"status":if v.is_null(){"unknown"}else{"known"},"value":v,"domain":domain,"scope":scope,"unit":unit(path),"observedAt":"see_response_metadata.retrievedAt","gameUpdatedAt":null}),
             extra,
         )
     };

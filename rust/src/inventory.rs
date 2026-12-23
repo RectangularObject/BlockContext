@@ -71,15 +71,19 @@ pub fn magical_power(bag: &Value, m: &Value) -> Value {
             continue;
         }
         let id = id.unwrap();
-        if !arr(&KNOWN["ids"]).contains(&json!(id)) {
+        if !arr(&KNOWN["ids"]).contains(&json!(id))
+            && item["categorySource"] != "hypixel_item_catalog"
+        {
             reasons.push(format!(
                 "Slot {}: item {id} is newer than or absent from the supported accessory rules.",
                 item["slot"]
             ));
             continue;
         }
-        if arr(&MISC["data"]["ignored_talisman"]).contains(&json!(id)) || id == "RIFT_PRISM" {
-            excluded.push(json!({"id":id,"slot":item["slot"],"reason":if id=="RIFT_PRISM"{"Prism power requires consumption, not possession."}else{"Rift-only or ignored accessory."}}));
+        if arr(&MISC["data"]["ignored_talisman"]).contains(&json!(id)) {
+            excluded.push(
+                json!({"id":id,"slot":item["slot"],"reason":"Rift-only or ignored accessory."}),
+            );
             continue;
         }
         let key = alias(id);
@@ -149,13 +153,10 @@ pub fn magical_power(bag: &Value, m: &Value) -> Value {
             reasons.push("Abicase contact bonus is unavailable.".into())
         }
     }
-    let prism = at(m, "rift.access.consumed_prism");
-    if has(m, "rift.access.consumed_prism") && !prism.is_boolean() {
-        reasons.push("Rift Prism consumption flag is invalid.".into())
-    }
-    let bonus = if prism == true { 11. } else { 0. };
-    let calculated = base + abicase + bonus;
-    json!({"currentMagicalPower":if reasons.is_empty(){Some(calculated)}else{None},"calculatedMagicalPower":calculated,"calculationStatus":if reasons.is_empty(){"available"}else{"partial"},"reasons":reasons,"scope":"Accessory bag only, outside Dungeons; carried and stored accessories do not contribute.","breakdown":{"accessories":base,"abicaseContacts":abicase,"consumedRiftPrism":bonus},"activeItems":contributions,"suppressedItems":excluded,"domainRevision":MISC["commit"],"interpretation":"Calculated from this API snapshot and pinned community rules; not a live in-game stat readout. Unknown rarities and bonuses prevent a complete total."})
+    // Since v0.27.3 the Rift Prism is an ordinary bag accessory without a
+    // consumption bonus.
+    let calculated = base + abicase;
+    json!({"currentMagicalPower":if reasons.is_empty(){Some(calculated)}else{None},"calculatedMagicalPower":calculated,"calculationStatus":if reasons.is_empty(){"available"}else{"partial"},"reasons":reasons,"scope":"Accessory bag only, outside Dungeons; carried and stored accessories do not contribute.","breakdown":{"accessories":base,"abicaseContacts":abicase,"consumedRiftPrism":0},"activeItems":contributions,"suppressedItems":excluded,"domainRevision":MISC["commit"],"interpretation":"Calculated from this API snapshot and pinned community rules; not a live in-game stat readout. Unknown rarities and bonuses prevent a complete total."})
 }
 pub fn accessory_diagnostics(bag: &Value, carried: &Value) -> Value {
     let mut groups: Vec<(String, Vec<&Value>)> = vec![];

@@ -3,7 +3,10 @@ use crate::{
     types::*,
 };
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 #[derive(Debug)]
 enum Ast {
@@ -43,7 +46,19 @@ pub fn rule_number(expression: &Value, vars: &HashMap<String, f64>) -> Value {
         }
         match ast {
             Ast::Atom(t) => {
-                if re(r"^-?\d+(?:\.\d+)?$", t) {
+                if let Some(quoted) = t
+                    .strip_prefix('"')
+                    .and_then(|t| t.strip_suffix('"'))
+                    .filter(|t| re(r"^(?:-?\d+(?:\.\d+)?|[A-Z_]+)$", t))
+                {
+                    Some(
+                        quoted
+                            .parse::<f64>()
+                            .ok()
+                            .filter(|n| n.is_finite())
+                            .map_or_else(|| json!(quoted), |n| json!(n)),
+                    )
+                } else if re(r"^-?\d+(?:\.\d+)?$", t) {
                     Some(json!(t.parse::<f64>().ok()?))
                 } else if let Some(v) = vars.get(t) {
                     Some(json!(v))
@@ -164,10 +179,25 @@ pub fn rule_number(expression: &Value, vars: &HashMap<String, f64>) -> Value {
         Value::Null
     }
 }
+/// A node level as reported: a nonnegative integer.
+fn node_level(v: &Value) -> Option<f64> {
+    nonnegative(v).filter(|n| n.fract() == 0.)
+}
 pub fn tree_nodes(kind: &str, presets: &[(String, Value)], tier: Option<f64>) -> Vec<Value> {
     let refs = &DEFINITIONS["trees"][kind]["perks"];
+    // The variable reference expressions use for the tree's core node level.
+    let (core_variable, core_id) = if kind == "mining" {
+        ("potm", "core_of_the_mountain")
+    } else {
+        ("cotf", "center_of_the_forest")
+    };
+    let primary_core = presets
+        .iter()
+        .find(|(preset, _)| preset == kind)
+        .and_then(|(_, raw)| node_level(&raw[core_id]));
     let mut nodes = vec![];
     for (preset, raw) in presets {
+        let core = node_level(&raw[core_id]).or(primary_core).unwrap_or(0.);
         let mut ids = obj(refs).keys().cloned().collect::<Vec<_>>();
         for id in obj(raw).keys().filter(|k| !k.starts_with("toggle_")) {
             if !ids.contains(id) {
@@ -176,13 +206,15 @@ pub fn tree_nodes(kind: &str, presets: &[(String, Value)], tier: Option<f64>) ->
         }
         for id in ids.into_iter().filter(|k| re("^[a-z0-9_]{1,64}$", k)) {
             let def = &refs[&id];
-            let level = nonnegative(&raw[&id]).filter(|n| n.fract() == 0.);
+            let level = node_level(&raw[&id]);
             let max = n(&def["maxLevel"]);
             let vars = HashMap::from([
                 ("level".into(), level.unwrap_or(0.).max(1.)),
+                ("nextLevel".into(), level.unwrap_or(0.).max(1.) + 1.),
                 ("level0".into(), level.unwrap_or(0.)),
                 ("maxLevel".into(), max.unwrap_or(0.)),
                 ("hotm".into(), tier.unwrap_or(0.)),
+                (core_variable.into(), core),
             ]);
             let effects = Value::Object(
                 obj(def)
@@ -285,8 +317,13 @@ pub fn tree(m: &Value, kind: &str) -> Value {
 fn counter(v: &Value) -> Option<f64> {
     nonnegative(v).filter(|n| n.fract() == 0. && *n <= 9007199254740991.)
 }
+/// Modern counters are per preset. The API omits the selected slot while the
+/// first preset is active, so an omitted slot reads as preset 1 when that
+/// preset is reported. The spendable balance is calculated, not read from the
+/// in-game display.
 pub fn whispers(m: &Value) -> Value {
-    let selected = counter(at(m, "skill_tree.selected_skill_tree_slot.foraging"));
+    let slot = at(m, "skill_tree.selected_skill_tree_slot.foraging");
+    let selected = counter(slot);
     let modern = at(m, "foraging_core.whispers");
     let mut currencies = json!({});
     for kind in ["forest", "desert"] {
@@ -294,8 +331,50 @@ pub fn whispers(m: &Value) -> Value {
         let path = format!("member.foraging_core.whispers.{kind}");
         let u = format!("{kind} Whispers");
         let presets=obj(root).into_iter().filter(|(k,_)|re("^[1-5]$",k)).map(|(preset,v)|json!({"preset":preset.parse::<usize>().unwrap_or(0),"spent":field(json!(counter(&v["spent"])),&format!("{path}.{preset}.spent"),Some(&u),"member"),"spentNonRefundable":field(json!(counter(&v["spent_non_refundable"])),&format!("{path}.{preset}.spent_non_refundable"),Some(&u),"member")})).collect::<Vec<_>>();
-        let active = presets.iter().find(|p| n(&p["preset"]) == selected);
-        currencies[kind] = json!({"reportedTotal":merge(field(json!(counter(&root["total"])),&format!("{path}.total"),Some(&u),"member"),json!({"meaning":"API counter named total; spendable-balance arithmetic is not yet verified."})),"presets":presets,"selectedPreset":field(json!(selected),"member.skill_tree.selected_skill_tree_slot.foraging",Some("preset"),"member"),"spent":active.map(|v|v["spent"].clone()).unwrap_or_else(||merge(field(Value::Null,&format!("{path}.[selected_preset].spent"),Some(&u),"member"),json!({"reasonCode":"selected_preset_not_exposed_or_spending_missing"}))),"available":merge(field(Value::Null,&path,Some(&u),"member"),json!({"reasonCode":"modern_total_and_spend_semantics_not_verified"})),"semanticStatus":"reported_counters_only","reference":{"source":"https://github.com/SkyblockerMod/Skyblocker/blob/32ed634695a54f97cf8ae2dc234bd7bedfbfcc2f/src/main/java/de/hysky/skyblocker/skyblock/profileviewer2/model/ForagingCore.java","liveGameVerified":false}});
+        let defaulted = slot.is_null() && presets.iter().any(|p| p["preset"] == 1);
+        let effective = if defaulted { Some(1.) } else { selected };
+        let active = presets
+            .iter()
+            .find(|p| effective.is_some() && n(&p["preset"]) == effective);
+        let total = counter(&root["total"]);
+        let active_counter = |key: &str| active.and_then(|p| n(&p[key]["value"]));
+        let non_refundable = active_counter("spentNonRefundable");
+        let calculated = total.zip(active_counter("spent")).map(|(total, spent)| {
+            let mut available = field(
+                json!((total - spent - non_refundable.unwrap_or(0.)).max(0.)),
+                "calculated_from_reported_total_minus_spent",
+                Some(&u),
+                "member",
+            );
+            if non_refundable.is_none() {
+                available["spentNonRefundableAssumedZeroIfOmitted"] = json!(true);
+            }
+            available
+        });
+        let status = if calculated.is_some() {
+            "calculated_from_reported_counters"
+        } else {
+            "reported_counters_only"
+        };
+        let selected_preset = if defaulted {
+            merge(
+                field(
+                    json!(1),
+                    "defaulted_preset_1_when_omitted",
+                    Some("preset"),
+                    "member",
+                ),
+                json!({"defaultedFromOmission":true}),
+            )
+        } else {
+            field(
+                json!(selected),
+                "member.skill_tree.selected_skill_tree_slot.foraging",
+                Some("preset"),
+                "member",
+            )
+        };
+        currencies[kind] = json!({"reportedTotal":merge(field(json!(total),&format!("{path}.total"),Some(&u),"member"),json!({"meaning":"API counter named total. The available balance subtracts the reported spending of the active preset and is not verified against the in-game display."})),"presets":presets,"selectedPreset":selected_preset,"spent":active.map(|v|v["spent"].clone()).unwrap_or_else(||merge(field(Value::Null,&format!("{path}.[selected_preset].spent"),Some(&u),"member"),json!({"reasonCode":"selected_preset_not_exposed_or_spending_missing"}))),"available":calculated.unwrap_or_else(||merge(field(Value::Null,&path,Some(&u),"member"),json!({"reasonCode":"modern_total_and_spend_semantics_not_verified"}))),"semanticStatus":status,"reference":{"source":"https://github.com/SkyblockerMod/Skyblocker/blob/32ed634695a54f97cf8ae2dc234bd7bedfbfcc2f/src/main/java/de/hysky/skyblocker/skyblock/profileviewer2/model/ForagingCore.java","liveGameVerified":false}});
     }
     let available = counter(at(m, "foraging_core.forests_whispers"));
     let spent = counter(at(m, "foraging_core.forests_whispers_spent"));
@@ -453,10 +532,167 @@ fn activities(m: &Value) -> Vec<Value> {
     ];
     defs.iter().map(|(id,name,value)|json!({"activityId":id,"name":name,"status":if value.is_null(){"unknown"}else{"partial"},"eligible":null,"completedToday":null,"remainingCharges":null,"nextReset":null,"reward":null,"certainty":"No completion is inferred from a missing field or an undocumented timestamp.","evidence":evidence(value,&format!("{}.{id}",if *id=="community_upgrades"{"profile"}else{"member"}))})).collect()
 }
+/// Since v0.26, `powder_TYPE` is the whole pool, shared by HOTM loadouts, and
+/// `powder_spent_TYPE` is what the active one spent.
+fn powder(m: &Value, kind: &str) -> Value {
+    let counter = |key: &str| nonnegative(&m["mining_core"][key]);
+    let reported = |key: &str| {
+        field(
+            json!(counter(key)),
+            &format!("member.mining_core.{key}"),
+            Some("powder"),
+            "member",
+        )
+    };
+    let (pool_key, spent_key) = (format!("powder_{kind}"), format!("powder_spent_{kind}"));
+    let (pool, spent) = (counter(&pool_key), counter(&spent_key));
+    let mut available = field(
+        json!(match (pool, spent) {
+            (Some(pool), Some(spent)) => Some((pool - spent).max(0.)),
+            (Some(0.), None) => Some(0.),
+            _ => None,
+        }),
+        "calculated_from_powder_pool_minus_spent",
+        Some("powder"),
+        "member",
+    );
+    if pool.is_some_and(|pool| pool > 0.) && spent.is_none() {
+        available["reasonCode"] = json!("powder_spent_not_exposed");
+    }
+    let legacy_total = merge(
+        reported(&format!("powder_{kind}_total")),
+        json!({"legacy":true,"authoritative":false,"meaning":"Legacy non-authoritative counter; use totalPool (powder_<type>) for post-v0.26 total powder pool."}),
+    );
+    json!({"type":kind,"totalPool":reported(&pool_key),"reportedPowder":reported(&pool_key),"spent":reported(&spent_key),"available":available,"legacyReportedTotal":legacy_total,"reportedTotal":legacy_total,"counterRules":{"revision":TREE_RULES["counterRulesRevision"],"source":"SkyCrypt mining counter implementation, reinterpreted for post-v0.26 HOTM loadouts","semantics":TREE_RULES["reportedCounterSemantics"]["powderBalance"],"liveGameVerified":false}})
+}
+/// Crystal Nucleus runs, which older snapshots report under `mining_core`.
+fn nucleus(m: &Value) -> Value {
+    let runs = at(m, "leveling.completions.NUCLEUS_RUNS");
+    let legacy = at(m, "mining_core.nucleus");
+    if runs.is_null() && !legacy.is_null() {
+        evidence(legacy, "member.mining_core.nucleus")
+    } else {
+        evidence(runs, "member.leveling.completions.NUCLEUS_RUNS")
+    }
+}
+/// Shard definitions by every lowercase name a stack key can use. Where two
+/// shards share a name, the more specific kind of name wins.
+static SHARDS: LazyLock<HashMap<String, &'static Value>> = LazyLock::new(|| {
+    fn lower(v: &Value) -> String {
+        v.as_str().unwrap_or("").to_lowercase()
+    }
+    fn snake_case(v: &Value) -> String {
+        lower(v)
+            .replace(['\'', '’'], "")
+            .split(|c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit())
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>()
+            .join("_")
+    }
+    fn internal(v: &Value) -> String {
+        v.as_str()
+            .and_then(|s| s.strip_prefix("ATTRIBUTE_SHARD_"))
+            .and_then(|s| s.rsplit_once(';'))
+            .filter(|(_, level)| re(r"^\d+$", level))
+            .map(|(name, _)| name.to_lowercase())
+            .unwrap_or_default()
+    }
+    let names: [fn(&Value) -> String; 6] = [
+        |row| internal(&row["internalName"]),
+        |row| lower(&row["shardId"]),
+        |row| lower(&row["bazaarName"]),
+        |row| {
+            let name = lower(&row["bazaarName"]);
+            name.strip_prefix("shard_").unwrap_or(&name).to_owned()
+        },
+        |row| snake_case(&row["abilityName"]),
+        |row| snake_case(&row["displayName"]),
+    ];
+    let mut index = HashMap::new();
+    for name in names {
+        for row in DEFINITIONS["shards"]["attributes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let key = name(row);
+            if !key.is_empty() {
+                index.entry(key).or_insert(row);
+            }
+        }
+    }
+    index
+});
+/// Attribute levels from syphoned shard counts, or null when stacks are not
+/// exposed.
+fn attribute_levels(stacks: &Value) -> Value {
+    let Some(stacks) = stacks.as_object() else {
+        return Value::Null;
+    };
+    let entries = stacks
+        .iter()
+        .take(1024)
+        .filter(|(key, _)| re("^[A-Za-z0-9_:-]{1,96}$", key))
+        .filter_map(|(key, count)| {
+            let count = nonnegative(count).filter(|n| n.fract() == 0.)?;
+            let shard = SHARDS
+                .get(&key.to_lowercase())
+                .copied()
+                .unwrap_or(&Value::Null);
+            let identity = json!({"id":key,"shardId":shard["shardId"],"displayName":shard["displayName"],"abilityName":shard["abilityName"],"bazaarName":shard["bazaarName"],"rarity":shard["rarity"],"syphoned":count});
+            let steps = shard["rarity"]
+                .as_str()
+                .and_then(|rarity| {
+                    DEFINITIONS["shards"]["attribute_levelling"][rarity].as_array()
+                });
+            let Some(steps) = steps else {
+                return Some(merge(
+                    identity,
+                    json!({"level":null,"maxLevel":10,"atCap":null,"intoCurrentLevel":null,"toNextLevel":null,"toMaxLevel":null,"status":"unknown"}),
+                ));
+            };
+            let steps = steps.iter().filter_map(n).collect::<Vec<_>>();
+            let (mut level, mut base, mut next) = (0, 0., None);
+            for step in &steps {
+                if count >= base + step {
+                    base += step;
+                    level += 1;
+                } else {
+                    next = Some(base + step);
+                    break;
+                }
+            }
+            let total = steps.iter().sum::<f64>();
+            Some(merge(
+                identity,
+                json!({"level":level,"maxLevel":10,"atCap":next.is_none(),"intoCurrentLevel":next.map_or(0.,|_|count-base),"toNextLevel":next.map(|next|next-count),"toMaxLevel":(total-count).max(0.),"status":"known"}),
+            ))
+        })
+        .collect::<Vec<_>>();
+    let resolved = entries.iter().filter(|e| e["status"] == "known").count();
+    json!({"entries":entries,"coverage":{"totalStacks":stacks.len(),"resolved":resolved,"unresolved":stacks.len()-resolved},"source":"derived_from_member_attributes_stacks_and_pinned_shard_thresholds","note":"Derived from syphoned shard stack counts; toggle state and effective combat stat totals are not verified."})
+}
 pub fn game_systems(m: &Value, raw: &Value) -> Value {
     let mining = tree(m, "mining");
     let foraging = tree(m, "foraging");
-    let powders=["mithril","gemstone","glacite"].iter().map(|kind|{let f=|key:&str|field(json!(nonnegative(&m["mining_core"][key])),&format!("member.mining_core.{key}"),Some("powder"),"member");json!({"type":kind,"reportedPowder":f(&format!("powder_{kind}")),"reportedTotal":f(&format!("powder_{kind}_total")),"spent":f(&format!("powder_spent_{kind}")),"available":f(&format!("powder_{kind}")),"counterRules":{"revision":TREE_RULES["counterRulesRevision"],"source":"SkyCrypt mining counter implementation","liveGameVerified":false}})}).collect::<Vec<_>>();
+    let mut kinds = vec!["mithril", "gemstone", "glacite"];
+    if [
+        "powder_titanium",
+        "powder_titanium_total",
+        "powder_spent_titanium",
+    ]
+    .iter()
+    .any(|key| has(&m["mining_core"], key))
+    {
+        kinds.push("titanium");
+    }
+    let powders = kinds
+        .into_iter()
+        .map(|kind| powder(m, kind))
+        .collect::<Vec<_>>();
+    let forge_slots =
+        n(&mining["level"]["value"]).map(|level| if level < 2. { 0. } else { level.min(7.) });
+    let levels = attribute_levels(at(m, "attributes.stacks"));
     let forge = at(m, "forge.forge_processes");
     let jobs=obj(forge).into_iter().take(16).flat_map(|(forge,v)|obj(&v).into_iter().take(64).map(move |(slot,v)|json!({"forge":forge,"slot":slot,"reported":evidence(&v,&format!("member.forge.forge_processes.{forge}.{slot}")),"completionTime":null,"readyToClaim":null,"reasonCode":"recipe_duration_and_modifiers_not_verified"}))).collect::<Vec<_>>();
     let objectives=obj(&m["objectives"]).into_iter().take(4096).filter(|(id,v)|re("^[A-Za-z0-9_: .-]{1,96}$",id)&&v.is_object()).map(|(id,v)|json!({"id":id,"status":text(&v["status"],96),"progress":nonnegative(&v["progress"]),"completedAt":nonnegative(&v["completed_at"]).filter(|n|*n!=0.),"evidence":evidence(&v,&format!("member.objectives.{id}"))})).collect::<Vec<_>>();
@@ -464,7 +700,7 @@ pub fn game_systems(m: &Value, raw: &Value) -> Value {
     let shards=owned.as_array().map(|a|a.iter().take(2048).map(|v|json!({"id":text(&v["type"],96),"amount":nonnegative(&v["amount_owned"]),"lastCapturedAt":nonnegative(&v["captured"])})).collect::<Vec<_>>());
     let mut out = json!({});
     out["mining"] = partial(
-        json!({"heartOfTheMountain":mining,"powders":powders,"coreOfTheMountain":mining["core"],"commissions":{"active":null,"dailyBonusesRemaining":null,"reasonCode":"not_exposed_in_verified_profile_fields"},"forgeJobs":jobs,"forgeCoverage":field(forge.clone(),"member.forge.forge_processes",None,"member"),"crystals":evidence(at(m,"mining_core.crystals"),"member.mining_core.crystals"),"nucleus":evidence(at(m,"mining_core.nucleus"),"member.mining_core.nucleus"),"goldCollection":field(json!(nonnegative(at(m,"collection.GOLD_INGOT"))),"member.collection.GOLD_INGOT",Some("items"),"member"),"coreEvidence":evidence(&m["mining_core"],"member.mining_core")}),
+        json!({"heartOfTheMountain":mining,"powders":powders,"coreOfTheMountain":mining["core"],"commissions":{"active":null,"dailyBonusesRemaining":null,"reasonCode":"not_exposed_in_verified_profile_fields"},"forgeJobs":jobs,"forgeCoverage":field(forge.clone(),"member.forge.forge_processes",None,"member"),"forgeSlots":field(json!(forge_slots),"calculated_from_hotm_tier",Some("slots"),"member"),"crystals":evidence(at(m,"mining_core.crystals"),"member.mining_core.crystals"),"nucleus":nucleus(m),"goldCollection":field(json!(nonnegative(at(m,"collection.GOLD_INGOT"))),"member.collection.GOLD_INGOT",Some("items"),"member"),"coreEvidence":evidence(&m["mining_core"],"member.mining_core")}),
         has(m, "skill_tree") || has(m, "mining_core"),
         vec![],
     );
@@ -474,7 +710,7 @@ pub fn game_systems(m: &Value, raw: &Value) -> Value {
         vec![],
     );
     out["hunting"] = partial(
-        json!({"shards":shards,"shardCoverage":field(owned.clone(),"member.shards.owned",None,"member"),"attributes":evidence(&m["attributes"],"member.attributes"),"traps":evidence(at(m,"shards.traps"),"member.shards.traps"),"fusion":evidence(at(m,"shards.fused"),"member.shards.fused"),"toolkitEvidence":evidence(at(m,"foraging.hunting_toolkit"),"member.foraging.hunting_toolkit"),"shardDefinitions":at(&DEFINITIONS,"shards.attributes"),"attributeLevelThresholds":at(&DEFINITIONS,"shards.attribute_levelling"),"effectiveStats":null,"attributeLevels":null,"reasonCode":"stack_counts_are_not_verified_effective_attribute_levels"}),
+        json!({"shards":shards,"shardCoverage":field(owned.clone(),"member.shards.owned",None,"member"),"attributes":evidence(&m["attributes"],"member.attributes"),"traps":evidence(at(m,"shards.traps"),"member.shards.traps"),"fusion":evidence(at(m,"shards.fused"),"member.shards.fused"),"toolkitEvidence":evidence(at(m,"foraging.hunting_toolkit"),"member.foraging.hunting_toolkit"),"shardDefinitions":at(&DEFINITIONS,"shards.attributes"),"attributeLevelThresholds":at(&DEFINITIONS,"shards.attribute_levelling"),"effectiveStats":null,"attributeLevels":levels,"reasonCode":if levels.is_null(){"stack_counts_are_not_verified_effective_attribute_levels"}else{"effective_stats_not_calculated"}}),
         has(m, "shards") || has(m, "attributes"),
         vec![],
     );

@@ -1,35 +1,35 @@
 {
   "source": "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/blob/79c0356d2117e40f1d75c06861126ebaa38c5af6/constants/leveling.json",
   "commit": "79c0356d2117e40f1d75c06861126ebaa38c5af6",
-  "reviewedAt": "2026-10-11",
+  "reviewedAt": "2026-12-23",
   "license": "MIT",
   "cumulativeExperience": {
     "mining": [
       0,
       3000,
-      9000,
-      25000,
-      60000,
-      100000,
-      150000,
-      210000,
-      290000,
-      400000
+      12000,
+      37000,
+      97000,
+      197000,
+      347000,
+      557000,
+      847000,
+      1247000
     ],
     "foraging": [
       0,
       3000,
-      9000,
-      25000,
-      60000,
-      100000,
-      150000,
-      200000
+      12000,
+      37000,
+      97000,
+      197000,
+      347000,
+      547000
     ]
   },
   "reportedCounterSemantics": {
     "source": "https://github.com/SkyCryptWebsite/SkyCrypt-Backend/blob/5252bf610310893598916301753486bc4b13ab7d/src/stats/mining.go",
-    "powderBalance": "mining_core.powder_TYPE is available; powder_TYPE_total is reported total; powder_spent_TYPE is spent"
+    "powderBalance": "mining_core.powder_TYPE is total pool powder; powder_spent_TYPE is active-preset spent; available = max(0, powder_TYPE - powder_spent_TYPE); powder_TYPE_total is a legacy non-authoritative counter"
   },
   "treeTokens": {
     "mining": {
@@ -63,6 +63,7 @@
     "foraging": {
       "tier": [
         1,
+        2,
         2,
         2,
         2,

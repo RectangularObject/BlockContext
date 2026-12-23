@@ -1,7 +1,7 @@
 {
-  "source": "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/159bb4e7ccc3250780e5daa7525eeb7f13be67e4/constants/misc.json",
-  "commit": "159bb4e7ccc3250780e5daa7525eeb7f13be67e4",
-  "retrievedOn": "2026-10-11",
+  "source": "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/e36b8e31069877fcd426f2c2b237b3c2c8799a32/constants/misc.json",
+  "commit": "e36b8e31069877fcd426f2c2b237b3c2c8799a32",
+  "retrievedOn": "2026-12-23",
   "license": "MIT",
   "data": {
     "talisman_upgrades": {
@@ -15,7 +15,8 @@
         "TARANTULA_RING"
       ],
       "WOLF_TALISMAN": [
-        "WOLF_RING"
+        "WOLF_RING",
+        "WOLF_ARTIFACT"
       ],
       "RING_POTION_AFFINITY": [
         "ARTIFACT_POTION_AFFINITY"
@@ -80,7 +81,8 @@
         "RED_CLAW_ARTIFACT"
       ],
       "HUNTER_TALISMAN": [
-        "HUNTER_RING"
+        "HUNTER_RING",
+        "ETHOLOGIST_ARTIFACT"
       ],
       "ZOMBIE_RING": [
         "ZOMBIE_ARTIFACT"
@@ -764,9 +766,6 @@
       ],
       "PERSONAL_DELETOR_6000": [
         "PERSONAL_DELETOR_7000"
-      ],
-      "BAIT_RING": [
-        "SPIKED_ATROCITY"
       ],
       "MASTER_SKULL_TIER_1": [
         "MASTER_SKULL_TIER_2",
@@ -3134,6 +3133,10 @@
       "ARTIFACT_OF_COINS": [
         "RELIC_OF_COINS"
       ],
+      "EMERALD_TALISMAN": [
+        "EMERALD_RING",
+        "EMERALD_ARTIFACT"
+      ],
       "EMERALD_RING": [
         "EMERALD_ARTIFACT"
       ],
@@ -4831,6 +4834,63 @@
       ],
       "POWDER_OF_THE_FEW": [
         "POWDER_OF_THE_MANY"
+      ],
+      "HUNTER_RING": [
+        "ETHOLOGIST_ARTIFACT"
+      ],
+      "SPIKED_TALISMAN": [
+        "SPIKED_RING",
+        "SPIKED_ATROCITY"
+      ],
+      "SPIKED_RING": [
+        "SPIKED_ATROCITY"
+      ],
+      "BAIT_TALISMAN": [
+        "BAIT_RING",
+        "BAIT_ARTIFACT"
+      ],
+      "BAIT_RING": [
+        "BAIT_ARTIFACT"
+      ],
+      "EXPERIENCE_RING": [
+        "EXPERIENCE_ARTIFACT"
+      ],
+      "POCKET_LIGHTNING_ROD": [
+        "EXPOSED_POCKET_LIGHTNING_ROD",
+        "WEATHERED_POCKET_LIGHTNING_ROD",
+        "OXIDIZED_POCKET_LIGHTNING_ROD"
+      ],
+      "EXPOSED_POCKET_LIGHTNING_ROD": [
+        "WEATHERED_POCKET_LIGHTNING_ROD",
+        "OXIDIZED_POCKET_LIGHTNING_ROD"
+      ],
+      "WEATHERED_POCKET_LIGHTNING_ROD": [
+        "OXIDIZED_POCKET_LIGHTNING_ROD"
+      ],
+      "HASTE_TALISMAN": [
+        "HASTE_RING",
+        "HASTE_ARTIFACT"
+      ],
+      "WOLF_RING": [
+        "WOLF_ARTIFACT"
+      ],
+      "FISH_AFFINITY_TALISMAN": [
+        "FISH_AFFINITY_RING",
+        "FISH_AFFINITY_ARTIFACT",
+        "FISH_AFFINITY_RELIC",
+        "FISH_AFFINITY_HEIRLOOM"
+      ],
+      "FISH_AFFINITY_RING": [
+        "FISH_AFFINITY_ARTIFACT",
+        "FISH_AFFINITY_RELIC",
+        "FISH_AFFINITY_HEIRLOOM"
+      ],
+      "FISH_AFFINITY_ARTIFACT": [
+        "FISH_AFFINITY_RELIC",
+        "FISH_AFFINITY_HEIRLOOM"
+      ],
+      "FISH_AFFINITY_RELIC": [
+        "FISH_AFFINITY_HEIRLOOM"
       ]
     },
     "ignored_talisman": [
@@ -4864,6 +4924,18 @@
       "ETERNAL_CRYSTAL",
       "OLD_BOOT",
       "BINGO_RIFT_TALISMAN"
+    ]
+  },
+  "localAdditions": {
+    "note": "Upgrade families missing from the pinned file, verified against the item recipes of the same revision.",
+    "families": [
+      "FISH_AFFINITY_ARTIFACT",
+      "FISH_AFFINITY_RELIC",
+      "FISH_AFFINITY_RING",
+      "FISH_AFFINITY_TALISMAN",
+      "HASTE_TALISMAN",
+      "WOLF_RING",
+      "WOLF_TALISMAN"
     ]
   }
 }

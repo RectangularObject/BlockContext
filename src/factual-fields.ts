@@ -31,7 +31,7 @@ export function fieldUnit(path:string):string|null {
  if(/(?:^|\.)enchantments\.[a-z0-9_]+$/.test(path))return 'enchantment level';
  if(/(?:coin_purse|bank_account|\.balance|\.amount_coins|coins_paid)$/.test(path))return 'SkyBlock coins';
  if(/(?:experience|\.xp|_xp|\.exp)$/.test(path))return 'XP';
- if(/(?:powder_(?:mithril|gemstone|glacite)(?:_total)?|powder_spent_(?:mithril|gemstone|glacite))$/.test(path))return 'powder';
+ if(/(?:powder_(?:mithril|gemstone|glacite|titanium)(?:_total)?|powder_spent_(?:mithril|gemstone|glacite|titanium))$/.test(path))return 'powder';
  if(/(?:\.collection\.[A-Z0-9_:]+|\.amount_owned)$/.test(path))return 'items';
  if(/(?:\.current)$/.test(path)&&path.includes('.essence.'))return 'essence';
  return null;
@@ -39,17 +39,19 @@ export function fieldUnit(path:string):string|null {
 /** Game facts only, with field-level mapping and explicit omissions. No raw endpoint proxy. */
 export function mapGameFields(value:unknown,prefix='member',scope='member',maxFields=12000):JsonObject {
  const fields:JsonObject[]=[],omissions:JsonObject[]=[];let nodes=0,leaves=0,truncated=false;
+ // Item attribute paths are not member paths, so profile domain roots do not apply.
+ const domainOf=(path:string)=>scope==='item'?'equipment':domainFor(path);
  const omit=(path:string,reason:string)=>{if(omissions.length<128)omissions.push({path,reasonCode:reason});};
  const visit=(v:unknown,path:string,depth:number):void=>{
   if(++nodes>100000||depth>20){truncated=true;omit(path,'projection_budget');return;}
   const key=path.split('.').at(-1)!;
   if(privateField(key,v)||uuid.test(key)||/^\d{1,3}(?:\.\d{1,3}){3}$/.test(key)){omit(path,'identity_or_non_game_private_field');return;}
   if(v!==null&&typeof v==='object'&&!Array.isArray(v)&&typeof at(v,'data')==='string'&&/^[A-Za-z0-9+/]+=*$/.test(String(at(v,'data')))) {
-   if(fields.length>=maxFields){truncated=true;return;} leaves++;fields.push({path,status:'partial',value:null,valueType:'encoded_inventory',domain:domainFor(path),scope,unit:null,observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,meaning:'Encoded item container; see storage.items and decoded equipment locations.',reasonCode:'encoded_inventory_not_exported'});return;
+   if(fields.length>=maxFields){truncated=true;return;} leaves++;fields.push({path,status:'partial',value:null,valueType:'encoded_inventory',domain:domainOf(path),scope,unit:null,observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,meaning:'Encoded item container; see storage.items and decoded equipment locations.',reasonCode:'encoded_inventory_not_exported'});return;
   }
   if(v!==null&&typeof v==='object') {
    const entries=Array.isArray(v)?v.map((x,i)=>[String(i),x] as const):Object.entries(object(v));
-   if(entries.length===0){leaves++;if(fields.length<maxFields)fields.push({path,status:'known',value:Array.isArray(v)?[]:{},valueType:Array.isArray(v)?'array':'object',domain:domainFor(path),scope,unit:null,observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,meaning:'Explicit empty game field; not inferred from absence.'});else truncated=true;}
+   if(entries.length===0){leaves++;if(fields.length<maxFields)fields.push({path,status:'known',value:Array.isArray(v)?[]:{},valueType:Array.isArray(v)?'array':'object',domain:domainOf(path),scope,unit:null,observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,meaning:'Explicit empty game field; not inferred from absence.'});else truncated=true;}
    for(const [k,x] of entries)if(/^[A-Za-z0-9_: .+-]{1,96}$/.test(k))visit(x,path+'.'+k,depth+1);else omit(path+'.[invalid_key]','invalid_key');return;
   }
   leaves++;if(fields.length>=maxFields){truncated=true;return;}
@@ -57,7 +59,7 @@ export function mapGameFields(value:unknown,prefix='member',scope='member',maxFi
   if(typeof v==='number'&&!Number.isFinite(v)){omit(path,'invalid_number');return;}
   if(v!==null&&!['string','boolean','number'].includes(typeof v)){omit(path,'invalid_type');return;}
   const unit=fieldUnit(path),knownMeaning=unit!==null;
-  fields.push({path,status:v===null?'unknown':'known',value:typeof v==='string'?text(v,512):v,valueType:v===null?'null':typeof v,domain:domainFor(path),scope,unit,meaning:knownMeaning?'Reported '+unit+' value.':'Reported game field; exact unit or game semantics are not inferred.',observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,semanticStatus:knownMeaning?'unit_mapped':'reported_field_semantics_unverified',reasonCode:v===null?'api_returned_null':null});
+  fields.push({path,status:v===null?'unknown':'known',value:typeof v==='string'?text(v,512):v,valueType:v===null?'null':typeof v,domain:domainOf(path),scope,unit,meaning:knownMeaning?'Reported '+unit+' value.':'Reported game field; exact unit or game semantics are not inferred.',observedAt:'see_response_metadata.retrievedAt',gameUpdatedAt:null,semanticStatus:knownMeaning?'unit_mapped':'reported_field_semantics_unverified',reasonCode:v===null?'api_returned_null':null});
  };
  visit(value,prefix,0);
  return {fields,coverage:{returned:fields.length,visitedLeafFields:leaves,omissions,omissionsLimited:omissions.length===128,truncated,completeGameFieldEnumeration:!truncated,privateIdentitiesExcluded:true,encodedInventoriesExported:false,allSemanticsVerified:false}};

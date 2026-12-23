@@ -125,13 +125,16 @@ pub fn prepare(
         money[key] = json!(n);
         money_coverage[key] = json!({"status":if n.is_some(){"available"}else{"unavailable"},"reasonCode":if !present{json!("not_exposed")}else if n.is_none(){json!("invalid_api_value")}else{Value::Null},"source":source});
     }
+    // v0.28 renamed Copper to Brass; older snapshots only report copper.
+    let brass =
+        n(at(m, "garden_player_data.brass")).or_else(|| n(at(m, "garden_player_data.copper")));
     let money_present = obj(&money).values().any(|v| !v.is_null());
     let money_incomplete = obj(&money_coverage)
         .values()
         .any(|v| v["status"] != "available");
     money = merge(
         money,
-        json!({"fieldCoverage":money_coverage,"reportedCurrencies":game_evidence(&m["currencies"]),"bits":game_evidence(at(m,"player_data.bits")),"fame":game_evidence(at(m,"player_data.fame")),"copper":n(at(m,"garden_player_data.copper")),"committedCoins":null,"netWorth":null,"valuationReasonCode":"storage_and_variant_valuations_incomplete"}),
+        json!({"fieldCoverage":money_coverage,"reportedCurrencies":game_evidence(&m["currencies"]),"bits":game_evidence(at(m,"player_data.bits")),"fame":game_evidence(at(m,"player_data.fame")),"brass":brass,"copper":brass,"committedCoins":null,"netWorth":null,"valuationReasonCode":"storage_and_variant_valuations_incomplete"}),
     );
     let currencies = section(
         money,

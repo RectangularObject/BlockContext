@@ -2,17 +2,21 @@ import {at,number,object,type JsonObject} from './types.js';
 import {field} from './game-systems.js';
 const source='https://github.com/SkyblockerMod/Skyblocker/blob/32ed634695a54f97cf8ae2dc234bd7bedfbfcc2f/src/main/java/de/hysky/skyblocker/skyblock/profileviewer2/model/ForagingCore.java';
 function counter(v:unknown):number|null {const n=number(v);return n!==null&&Number.isSafeInteger(n)&&n>=0?n:null;}
-/** Modern counters are per preset. Their presence does not establish the active
- * preset, or whether non-refundable spend is included in either other counter. */
+/** Modern counters are per preset. The API omits the selected slot while the first
+ * preset is active, so an omitted slot reads as preset 1 when that preset is reported.
+ * The spendable balance is calculated, not read from the in-game display. */
 export function whisperBalances(member:JsonObject):JsonObject {
- const selected=counter(at(member,'skill_tree','selected_skill_tree_slot','foraging'));
+ const slot=at(member,'skill_tree','selected_skill_tree_slot','foraging'),selected=counter(slot);
  const modern=at(member,'foraging_core','whispers');
  const currencies=Object.fromEntries(['forest','desert'].map(kind=>{
   const root=object(at(modern,kind)),path='member.foraging_core.whispers.'+kind;
   const presets=Object.entries(root).filter(([key])=>/^[1-5]$/.test(key)).map(([preset,v])=>({preset:Number(preset),spent:field(counter(at(v,'spent')),path+'.'+preset+'.spent',kind+' Whispers'),spentNonRefundable:field(counter(at(v,'spent_non_refundable')),path+'.'+preset+'.spent_non_refundable',kind+' Whispers')}));
-  const active=presets.find(p=>p.preset===selected);
-  const reportedTotal=field(counter(root.total),path+'.total',kind+' Whispers');
-  return [kind,{reportedTotal:{...reportedTotal,meaning:'API counter named total; spendable-balance arithmetic is not yet verified.'},presets,selectedPreset:field(selected,'member.skill_tree.selected_skill_tree_slot.foraging','preset'),spent:active?.spent??{...field(null,path+'.[selected_preset].spent',kind+' Whispers'),reasonCode:'selected_preset_not_exposed_or_spending_missing'},available:{...field(null,path,kind+' Whispers'),reasonCode:'modern_total_and_spend_semantics_not_verified'},semanticStatus:'reported_counters_only',reference:{source,liveGameVerified:false}}];
+  const defaulted=(slot===undefined||slot===null)&&presets.some(p=>p.preset===1);
+  const active=presets.find(p=>p.preset===(defaulted?1:selected));
+  const total=counter(root.total),spent=number(active?.spent.value),nonRefundable=number(active?.spentNonRefundable.value);
+  const available=total!==null&&spent!==null?{...field(Math.max(0,total-spent-(nonRefundable??0)),'calculated_from_reported_total_minus_spent',kind+' Whispers'),...(nonRefundable===null?{spentNonRefundableAssumedZeroIfOmitted:true}:{})}:null;
+  const reportedTotal=field(total,path+'.total',kind+' Whispers');
+  return [kind,{reportedTotal:{...reportedTotal,meaning:'API counter named total. The available balance subtracts the reported spending of the active preset and is not verified against the in-game display.'},presets,selectedPreset:defaulted?{...field(1,'defaulted_preset_1_when_omitted','preset'),defaultedFromOmission:true}:field(selected,'member.skill_tree.selected_skill_tree_slot.foraging','preset'),spent:active?.spent??{...field(null,path+'.[selected_preset].spent',kind+' Whispers'),reasonCode:'selected_preset_not_exposed_or_spending_missing'},available:available??{...field(null,path,kind+' Whispers'),reasonCode:'modern_total_and_spend_semantics_not_verified'},semanticStatus:available?'calculated_from_reported_counters':'reported_counters_only',reference:{source,liveGameVerified:false}}];
  }));
  const legacyAvailable=counter(at(member,'foraging_core','forests_whispers')),legacySpent=counter(at(member,'foraging_core','forests_whispers_spent'));
  const forest=currencies.forest as JsonObject;

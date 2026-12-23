@@ -24,18 +24,33 @@ test('alias accessories contribute once, while special rarities use their own po
   assert.equal(magicalPower([accessory('DANTE_TALISMAN','SPECIAL')],{}).currentMagicalPower,3);
   assert.equal(magicalPower([accessory('DANTE_TALISMAN','VERY SPECIAL')],{}).currentMagicalPower,5);
 });
-test('Hegemony, active Abicase contacts and consumed Prism bonuses are additive', () => {
-  const result = magicalPower([accessory('HEGEMONY_ARTIFACT','MYTHIC'),accessory('ABICASE','RARE',1),accessory('RIFT_PRISM','LEGENDARY',2)], { nether_island_player_data: { abiphone: { active_contacts: ['a','b','c','d','e','a'] } }, rift: { access: { consumed_prism: true } } });
-  assert.equal(result.currentMagicalPower,65);
-  assert.deepEqual(result.breakdown,{ accessories:52, abicaseContacts:2, consumedRiftPrism:11 });
-  assert.equal(magicalPower([accessory('RIFT_PRISM','LEGENDARY')],{}).currentMagicalPower,0);
-  assert.equal(magicalPower([], { rift:{ access:{ consumed_prism:true } } }).currentMagicalPower,11);
+test('Hegemony and active Abicase contacts are additive, and the Rift Prism is an ordinary accessory', () => {
+  const result = magicalPower([accessory('HEGEMONY_ARTIFACT','MYTHIC'),accessory('ABICASE','RARE',1),accessory('RIFT_PRISM','RARE',2)], { nether_island_player_data: { abiphone: { active_contacts: ['a','b','c','d','e','a'] } }, rift: { access: { consumed_prism: true } } });
+  assert.equal(result.currentMagicalPower,62);
+  assert.deepEqual(result.breakdown,{ accessories:60, abicaseContacts:2, consumedRiftPrism:0 });
+  assert.equal(magicalPower([accessory('RIFT_PRISM','EPIC')],{}).currentMagicalPower,12);
+  assert.equal(magicalPower([], { rift:{ access:{ consumed_prism:true } } }).currentMagicalPower,0);
+  assert.equal(magicalPower([], { rift:{ access:{ consumed_prism:'invalid' } } }).calculationStatus,'available');
 });
 test('missing bags, unknown items and unverified bonus data cannot become complete totals', () => {
   assert.equal(magicalPower(null,{}).calculationStatus,'unavailable');
   for (const bag of [[accessory('FUTURE_ACCESSORY','RARE')],[accessory('INTIMIDATION_RING','UNKNOWN')],[accessory('ABICASE','RARE')],[accessory('INTIMIDATION_TALISMAN','MYTHIC'),accessory('INTIMIDATION_RING','UNCOMMON',1)]]) {
     const result=magicalPower(bag,{}); assert.equal(result.currentMagicalPower,null); assert.equal(result.calculationStatus,'partial');
   }
+});
+test('the live item catalog admits accessories newer than the pinned list, but a footer alone does not', () => {
+  const from = (categorySource: string) => magicalPower([{ ...accessory('FUTURE_ACCESSORY','RARE'), categorySource }],{});
+  assert.equal(from('hypixel_item_catalog').currentMagicalPower,8);
+  assert.equal(from('inventory_footer').currentMagicalPower,null);
+});
+test('new upgrade families suppress lower tiers while skill compactors count separately', () => {
+  const total = (...ids: [string,string][]) => magicalPower(ids.map(([id,rarity],slot)=>accessory(id,rarity,slot)),{}).currentMagicalPower;
+  assert.equal(total(['HASTE_TALISMAN','UNCOMMON'],['HASTE_RING','RARE'],['HASTE_ARTIFACT','EPIC']),12);
+  assert.equal(total(['WOLF_TALISMAN','COMMON'],['WOLF_ARTIFACT','EPIC']),12);
+  assert.equal(total(['FISH_AFFINITY_TALISMAN','COMMON'],['FISH_AFFINITY_RELIC','EPIC'],['FISH_AFFINITY_HEIRLOOM','LEGENDARY']),16);
+  assert.equal(total(['POCKET_LIGHTNING_ROD','COMMON'],['OXIDIZED_POCKET_LIGHTNING_ROD','EPIC']),12);
+  assert.equal(total(['HUNTER_RING','RARE'],['ETHOLOGIST_ARTIFACT','EPIC']),12);
+  assert.equal(total(...['COMBAT','FARMING','FISHING','FORAGING','HUSBANDRY','MINING'].map((skill):[string,string]=>[`PERSONAL_COMPACTOR_${skill}_4000`,'COMMON'])),18);
 });
 
 const catalog = { skills: Object.fromEntries([['FARMING',60],['TAMING',60],['RUNECRAFTING',25],['FORAGING',57],['MINING',60]].map(([name,max])=>[name,{maxLevel:max,levels:Array.from({length:Number(max)},(_,i)=>({level:i+1,totalExpRequired:(i+1)*100}))}])) };

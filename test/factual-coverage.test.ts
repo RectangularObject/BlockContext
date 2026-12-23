@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mapGameFields,projectOwnGame} from '../src/factual-fields.js';
+import {fieldUnit,mapGameFields,projectOwnGame} from '../src/factual-fields.js';
+import {itemDetails} from '../src/item-details.js';
+import {normalizeProfile} from '../src/normalize.js';
 import {HypixelUpstream} from '../src/upstream.js';
 import {collectionProgress} from '../src/collection-progress.js';
 import {RequestCache} from '../src/cache.js';
@@ -73,6 +75,7 @@ test('pinned node expressions and token balances never evaluate arbitrary code o
  const {ruleNumber,treeNodes}=await import('../src/system-definitions.js');
  const {gameSystems}=await import('../src/game-systems.js');
  assert.equal(ruleNumber('(pow (+ level 2) 3)',{level:20}),10648);assert.equal(ruleNumber('(if (lt level 20) (+ 10 (* level 0.5)) 30)',{level:20}),30);assert.equal(ruleNumber('(process.exit 1)',{}),null);assert.equal(ruleNumber('(/ 1 0)',{}),null);
+ assert.equal(ruleNumber('(if (lt potm 2) "60" "50")',{potm:1}),60);assert.equal(ruleNumber('(if (lt potm 2) "60" "50")',{potm:2}),50);assert.equal(ruleNumber('"MITHRIL"',{}),'MITHRIL');for(const bad of ['"lower"','"60','""'])assert.equal(ruleNumber(bad,{}),null);
  const nodes=treeNodes('mining',[['mining',{mining_speed:20,core_of_the_mountain:5}]],3);const speed=nodes.find(n=>n.id==='mining_speed')!;assert.equal(at(speed,'effects','stat'),400);assert.equal(at(speed,'nextLevelCost','amount'),10648);assert.ok(nodes.some(n=>n.level===null));
  const s=gameSystems({skill_tree:{experience:{mining:3000},nodes:{mining:{core_of_the_mountain:5}},tokens_spent:{mountain:4}},mining_core:{powder_mithril:0}},{});assert.equal(at(s.mining.data,'powders','0'),undefined);assert.equal(at(s.mining.data,'heartOfTheMountain','core','level','value'),5);assert.equal((s.mining.data.powders as JsonObject[])[0]!.type,'mithril');assert.equal(at((s.mining.data.powders as JsonObject[])[0],'available','value'),0);
 });
@@ -89,4 +92,16 @@ test('client pet XP uses the same progression rules, and factual field pages are
   assert.equal((second.fields as unknown[]).length,1);assert.notEqual((first.fields as JsonObject[])[0]?.path,(second.fields as JsonObject[])[0]?.path);
   assert.ok((first.fields as JsonObject[]).every(f=>f.observedAt===new Date(now).toISOString()));assert.equal(first.apiRequests,0);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('titanium powder counters carry the powder unit',()=>{
+ for(const key of ['powder_titanium','powder_titanium_total','powder_spent_titanium'])assert.equal(fieldUnit('member.mining_core.'+key),'powder');
+});
+test('item attributes belong to equipment, while member attributes stay in hunting',()=>{
+ const item=at(itemDetails({id:'AURORA_CHESTPLATE',attributes:{mana_pool:3}},[]),'structuredAttributes','fields') as JsonObject[];
+ assert.ok(item.length>1);assert.ok(item.every(f=>f.domain==='equipment'&&f.scope==='item'));
+ assert.equal((mapGameFields({attributes:{stacks:{a:1}}}).fields as JsonObject[])[0]?.domain,'hunting');
+});
+test('brass and its former name copper report one balance, preferring brass',async()=>{
+ const balance=async(garden_player_data:JsonObject)=>{const data=(await normalizeProfile({profile_id:'1'.repeat(32),members:{[DEMO_UUID]:{garden_player_data}}},DEMO_UUID,{})).sections.currencies.data;assert.equal(data.brass,data.copper);return data.brass;};
+ assert.equal(await balance({brass:40,copper:7}),40);assert.equal(await balance({copper:7}),7);assert.equal(await balance({brass:0,copper:7}),0);assert.equal(await balance({}),null);
 });

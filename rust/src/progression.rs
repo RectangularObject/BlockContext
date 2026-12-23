@@ -172,15 +172,27 @@ pub fn buffs(m: &Value) -> Value {
 pub fn dungeons(m: &Value, owner: Option<&str>) -> Value {
     let raw = at(m, "dungeons.dungeon_types");
     let (mut types, mut classes, mut coverage) = (json!({}), json!({}), json!({}));
+    // Master Mode has no experience of its own: it shares the Catacombs level.
+    let catacombs = dungeon_progress(at(raw, "catacombs.experience"));
     for (kind, v) in obj(raw).into_iter().take(16) {
         if !re("^[a-z_]{1,32}$", &kind) {
             continue;
         }
         let xp = n(&v["experience"]);
-        let calc = if kind == "catacombs" {
-            dungeon_progress(&v["experience"])
+        let master = kind == "master_catacombs";
+        let requirements = &RULES[if master {
+            "masterFloorLevelRequirements"
         } else {
+            "normalFloorLevelRequirements"
+        }];
+        let calc = if kind == "catacombs" {
+            catacombs.clone()
+        } else if !master {
             Value::Null
+        } else if catacombs["status"] == "available" {
+            merge(catacombs.clone(), json!({"derivedFrom":"catacombs"}))
+        } else {
+            catacombs.clone()
         };
         let completions = &v["tier_completions"];
         let valid = completions.as_object().is_some_and(|o| {
@@ -192,11 +204,9 @@ pub fn dungeons(m: &Value, owner: Option<&str>) -> Value {
         let highest =
             n(&v["highest_tier_completed"]).filter(|n| n.fract() == 0. && (0. ..=7.).contains(n));
         let next = if calc["status"] == "available" {
-            arr(&RULES["normalFloorLevelRequirements"])
-                .iter()
-                .position(|v| {
-                    n(v).is_some_and(|n| n > calc["effectiveLevel"].as_f64().unwrap_or(0.))
-                })
+            arr(requirements).iter().position(|v| {
+                n(v).is_some_and(|n| n > calc["effectiveLevel"].as_f64().unwrap_or(0.))
+            })
         } else {
             None
         };
@@ -219,12 +229,23 @@ pub fn dungeons(m: &Value, owner: Option<&str>) -> Value {
             .collect(),
         );
         let runs=obj(&v["best_runs"]).into_iter().filter(|(floor,_)|re("^[0-7]$",floor)).flat_map(|(floor,runs)|arr(&runs).into_iter().take(32).map(move |r|merge(game_evidence(&r)["value"].clone(),json!({"floor":floor.parse::<usize>().unwrap_or(0),"partySize":n(&r["reportedPartySize"]).or_else(||r["teammates"].as_array().map(|a|a.len() as f64))})))).collect::<Vec<_>>();
-        types[&kind] = json!({"experience":xp,"highestTierCompleted":highest,"completions":if valid{Value::Object(obj(completions).into_iter().filter(|(k,v)|re("^[0-7]$",k)&&nonnegative(v).is_some()).collect())}else{Value::Null},"totalCompletions":if valid{n(&completions["total"])}else{None},"records":game_evidence(&records),"bestRuns":runs,"progression":calc,"effectiveLevel":calc["effectiveLevel"],"nextUnlock":next.map(|i|json!({"kind":"normal_floor_level_gate","floor":i+1,"requiredCatacombsLevel":RULES["normalFloorLevelRequirements"][i],"levelsRemaining":RULES["normalFloorLevelRequirements"][i].as_f64().unwrap_or(0.)-calc["effectiveLevel"].as_f64().unwrap_or(0.),"otherPrerequisitesAssessed":false,"referenceSource":RULES["floorRequirementSource"],"referenceDate":"2021-03-30","referenceReview":RULES["floorRequirementReview"]}))});
-        coverage[&kind] = json!({"experience":{"status":if xp.is_some_and(|n|n>=0.){"available"}else{"unavailable"},"reasonCode":if xp.is_some_and(|n|n>=0.){Value::Null}else{json!("missing_or_invalid_experience")}},"highestTierCompleted":{"status":if highest.is_some(){"available"}else{"unavailable"},"reasonCode":if highest.is_some(){Value::Null}else{json!("not_exposed_or_invalid")}},"completions":{"status":if valid{"available"}else{"unavailable"},"reasonCode":if valid{Value::Null}else{json!("not_exposed_or_invalid")}},"level":{"status":calc["status"].as_str().unwrap_or("unavailable"),"reasonCode":if calc.is_null(){json!("unsupported_dungeon_type")}else{calc["reasonCode"].clone()}}});
+        types[&kind] = json!({"experience":xp,"highestTierCompleted":highest,"completions":if valid{Value::Object(obj(completions).into_iter().filter(|(k,v)|re("^[0-7]$",k)&&nonnegative(v).is_some()).collect())}else{Value::Null},"totalCompletions":if valid{n(&completions["total"])}else{None},"records":game_evidence(&records),"bestRuns":runs,"progression":calc,"effectiveLevel":calc["effectiveLevel"],"nextUnlock":next.map(|i|json!({"kind":if master{"master_floor_level_gate"}else{"normal_floor_level_gate"},"floor":i+1,"requiredCatacombsLevel":requirements[i],"levelsRemaining":requirements[i].as_f64().unwrap_or(0.)-calc["effectiveLevel"].as_f64().unwrap_or(0.),"otherPrerequisitesAssessed":false,"referenceSource":if master{Value::Null}else{RULES["floorRequirementSource"].clone()},"referenceDate":if master{None}else{Some("2021-03-30")},"referenceReview":if master{Value::Null}else{RULES["floorRequirementReview"].clone()}}))});
+        let shared = master && v["experience"].is_null();
+        let experience_known = if shared {
+            catacombs["status"] == "available"
+        } else {
+            xp.is_some_and(|n| n >= 0.)
+        };
+        coverage[&kind] = json!({"experience":{"status":if experience_known{"available"}else{"unavailable"},"reasonCode":if !experience_known{json!("missing_or_invalid_experience")}else if shared{json!("shared_with_catacombs")}else{Value::Null}},"highestTierCompleted":{"status":if highest.is_some(){"available"}else{"unavailable"},"reasonCode":if highest.is_some(){Value::Null}else{json!("not_exposed_or_invalid")}},"completions":{"status":if valid{"available"}else{"unavailable"},"reasonCode":if valid{Value::Null}else{json!("not_exposed_or_invalid")}},"level":{"status":calc["status"].as_str().unwrap_or("unavailable"),"reasonCode":if calc.is_null(){json!("unsupported_dungeon_type")}else{calc["reasonCode"].clone()}}});
     }
     for (kind, v) in obj(at(m, "dungeons.player_classes")).into_iter().take(16) {
         if re("^[a-z_]{1,32}$", &kind) {
-            classes[&kind] = json!({"experience":n(&v["experience"]),"progression":dungeon_progress(&v["experience"])});
+            // Classes that were never played are reported without experience.
+            classes[&kind] = if v.is_object() && !has(&v, "experience") {
+                json!({"experience":null,"unplayed":true,"progression":{"status":"unplayed","reasonCode":"class_not_played_no_experience_recorded","effectiveLevel":null,"experienceToNextLevel":null,"sourceRevision":RULES["sourceCommit"]}})
+            } else {
+                json!({"experience":n(&v["experience"]),"progression":dungeon_progress(&v["experience"])})
+            };
         }
     }
     fn hash(v: &Value) -> Value {
@@ -249,11 +270,12 @@ pub fn dungeons(m: &Value, owner: Option<&str>) -> Value {
                 || v["highestTierCompleted"].is_null()
         })
         || !has(m, "dungeons.player_classes")
-        || obj(&classes)
-            .values()
-            .any(|v| v["progression"]["status"] != "available");
+        || obj(&classes).values().any(|v| {
+            !["available", "unplayed"]
+                .contains(&v["progression"]["status"].as_str().unwrap_or_default())
+        });
     let mut warnings = vec![
-        "Levels use pinned community XP tables and stop at level 50; overflow XP is separate. Next unlock is the next normal-floor level gate from the cited patch, not permission to enter: Combat level, prior floor completions and any later rule changes must also be checked. Current floor requirements remain unverified; referenceReview records the latest source review.",
+        "Levels use pinned community XP tables and stop at level 50; overflow XP is separate. Next unlock is the next floor level gate, from the cited patch for normal floors and pinned without a cited patch for Master Mode, not permission to enter: Combat level, prior floor completions and any later rule changes must also be checked. Current floor requirements remain unverified; referenceReview records the latest source review.",
     ];
     if incomplete {
         warnings
@@ -279,14 +301,11 @@ pub fn progress(xp: f64, steps: &[f64], start: usize) -> Value {
     json!({"level":level,"levelWithProgress":level as f64+next.map(|n|(xp-base)/(n-base)).unwrap_or(0.),"maxLevel":cap,"atCap":level==cap,"experienceIntoCurrentLevel":if next.is_none(){0.}else{xp-base},"experienceToNextLevel":next.map(|n|n-xp),"progressToNextLevel":next.map(|n|(xp-base)/(n-base)),"maximumExperience":maximum,"experienceToMaxLevel":(maximum-xp).max(0.),"progressToMaxLevel":(xp/maximum).min(1.),"overflowExperience":(xp-maximum).max(0.)})
 }
 pub fn pet_progress(kind: &Value, tier: &Value, xp: &Value) -> Value {
-    let unavailable = |reason: &str| json!({"status":"unavailable","reasonCode":reason,"level":null,"maxLevel":null,"experienceToNextLevel":null,"experienceToMaxLevel":null,"progressToMaxLevel":null,"sourceRevision":RULES["sourceCommit"]});
+    let unavailable = |reason: &str| json!({"status":"unavailable","reasonCode":reason,"curveSource":null,"level":null,"maxLevel":null,"experienceToNextLevel":null,"experienceToMaxLevel":null,"progressToMaxLevel":null,"sourceRevision":RULES["sourceCommit"]});
     let Some(xp) = nonnegative(xp) else {
         return unavailable("missing_or_invalid_experience");
     };
-    let Some(kind) = kind
-        .as_str()
-        .filter(|k| arr(&RULES["knownPetTypes"]).contains(&json!(k)))
-    else {
+    let Some(kind) = kind.as_str().filter(|k| re("^[A-Z0-9_]{1,64}$", k)) else {
         return unavailable("unsupported_pet_type");
     };
     let Some(tier) = tier.as_str() else {
@@ -317,10 +336,19 @@ pub fn pet_progress(kind: &Value, tier: &Value, xp: &Value) -> Value {
     if steps.len() != cap - 1 || steps.iter().any(|n| *n <= 0.) {
         return unavailable("unsupported_experience_curve");
     }
+    let curve = if !custom.is_null() {
+        "pinned_custom_curve"
+    } else if arr(&RULES["knownPetTypes"]).contains(&json!(kind)) {
+        "pinned_known_pet"
+    } else {
+        "standard_fallback"
+    };
+    let note = re("(?:^|_)WISP$", kind)
+        .then_some("Wisp levels via Gabagool feeding and resets XP on rarity upgrade.");
     let p = progress(xp, &steps, 1);
     merge(
         p.clone(),
-        json!({"status":"available","reasonCode":null,"dragonStage":if cap==200{json!(if p["level"].unsigned().unwrap_or(0)<100{"egg"}else{"hatched"})}else{Value::Null},"sourceRevision":RULES["sourceCommit"]}),
+        json!({"status":"available","reasonCode":null,"curveSource":curve,"levelingNote":note,"dragonStage":if cap==200{json!(if p["level"].unsigned().unwrap_or(0)<100{"egg"}else{"hatched"})}else{Value::Null},"sourceRevision":RULES["sourceCommit"]}),
     )
 }
 pub fn dungeon_progress(xp: &Value) -> Value {
@@ -352,7 +380,7 @@ pub fn pets_section(raw: &Value, present: bool) -> Value {
     let active = pets.iter().filter(|p| p["active"].is_null()).count();
     let truncated = raw.len() > 512;
     let mut warnings = vec![
-        "Pet levels use pinned community XP tables; unknown types and rarities remain unknown.",
+        "Pet levels use pinned community XP tables. Pet types without a pinned entry use the standard rarity curve, marked by curveSource; unknown rarities remain unknown.",
     ];
     if unknown > 0 {
         warnings

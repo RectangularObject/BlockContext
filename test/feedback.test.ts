@@ -35,7 +35,11 @@ test('pet XP uses rarity offsets, exact cap boundaries, dragon extension and exp
   assert.equal(petProgress('GOLDEN_DRAGON','LEGENDARY',214023229).level,199);
   const max=petProgress('GOLDEN_DRAGON','LEGENDARY',214023230);assert.equal(max.level,200);assert.equal(max.experienceToNextLevel,null);assert.equal(max.experienceToMaxLevel,0);assert.equal(max.progressToMaxLevel,1);
   assert.equal(petProgress('GOLDEN_DRAGON','LEGENDARY',214023231).overflowExperience,1);
-  for(const [type,tier,xp]of [['NEW_PET','LEGENDARY',1],['SHEEP','NEW_RARITY',1],['SHEEP','COMMON',-1],['SHEEP','COMMON',NaN],['SHEEP','COMMON',undefined]])assert.equal(petProgress(type,tier,xp).level,null);
+  for(const [type,tier,xp]of [['bad-pet!','LEGENDARY',1],['A'.repeat(65),'LEGENDARY',1],[null,'LEGENDARY',1],['NEW_PET','NEW_RARITY',1],['SHEEP','NEW_RARITY',1],['SHEEP','COMMON',-1],['SHEEP','COMMON',NaN],['SHEEP','COMMON',undefined]])assert.equal(petProgress(type,tier,xp).level,null);
+  assert.equal(petProgress('bad-pet!','LEGENDARY',1).reasonCode,'unsupported_pet_type');assert.equal(petProgress('bad-pet!','LEGENDARY',1).curveSource,null);
+  const fallback=petProgress('NEW_PET','LEGENDARY',25353230);assert.equal(fallback.curveSource,'standard_fallback');assert.equal(fallback.level,100);assert.equal(fallback.levelingNote,null);
+  assert.equal(petProgress('EAGLE','EPIC',1).curveSource,'pinned_known_pet');assert.equal(petProgress('BINGO','EPIC',1).curveSource,'pinned_custom_curve');assert.equal(petProgress('REINDEER','EPIC',1).curveSource,'pinned_known_pet');
+  for(const wisp of ['WISP','DROPLET_WISP','FROST_WISP','GLACIAL_WISP','SUBZERO_WISP']){const p=petProgress(wisp,'LEGENDARY',25353230);assert.equal(p.level,100);assert.equal(p.maximumExperience,25353230);assert.match(String(p.levelingNote),/Gabagool/);}
   assert.equal(petProgress('REINDEER','LEGENDARY',660).level,2,'XP gain multiplier must not be reapplied');
 });
 test('Catacombs levels stop at 50 and distinguish next level from floor prerequisites',()=>{
@@ -94,4 +98,21 @@ test('legacy wardrobe works when modern armor is absent; malformed modern loadou
   for(const modern of [undefined,null,{armor:[]}] ){
     m.loadout=modern;const cache=new RequestCache();try{const q=await new ProfileService(up,cache).query('DemoPlayer','Strawberry','equipment');assert.equal(at(q,'result','data','fieldCoverage','wardrobeItems','source'),modern===undefined?'inventory.wardrobe_contents':'loadout.armor');assert.equal(at(q,'result','data','wardrobeItemCount'),modern===undefined?1:null);}finally{cache.close();}
   }
+});
+test('Master Mode shares the Catacombs level and has its own floor gates',()=>{
+  const section=(catacombs:JsonObject|undefined,master:JsonObject)=>dungeonsSection({dungeons:{dungeon_types:{...(catacombs?{catacombs}:{}),master_catacombs:master,future_dungeon:{experience:5}},player_classes:{}}}).data;
+  const low=section({experience:50},{}),kind=(data:JsonObject,...path:string[])=>at(data,'types','master_catacombs',...path),coverage=(data:JsonObject,...path:string[])=>at(data,'fieldCoverage','master_catacombs',...path);
+  assert.equal(kind(low,'effectiveLevel'),1);assert.equal(kind(low,'experience'),null);assert.equal(kind(low,'progression','derivedFrom'),'catacombs');
+  assert.equal(kind(low,'nextUnlock','kind'),'master_floor_level_gate');assert.equal(kind(low,'nextUnlock','floor'),1);assert.equal(kind(low,'nextUnlock','requiredCatacombsLevel'),24);assert.equal(kind(low,'nextUnlock','levelsRemaining'),23);assert.equal(kind(low,'nextUnlock','referenceSource'),null);
+  assert.deepEqual(coverage(low,'experience'),{status:'available',reasonCode:'shared_with_catacombs'});assert.deepEqual(coverage(low,'level'),{status:'available',reasonCode:null});
+  assert.equal(kind(section({experience:569809640},{}),'nextUnlock'),null);
+  const missing=section(undefined,{});assert.equal(kind(missing,'effectiveLevel'),null);assert.equal(kind(missing,'progression','derivedFrom'),undefined);assert.deepEqual(coverage(missing,'experience'),{status:'unavailable',reasonCode:'missing_or_invalid_experience'});
+  assert.equal(at(low,'fieldCoverage','future_dungeon','level','reasonCode'),'unsupported_dungeon_type');
+});
+test('classes without recorded experience are unplayed, which is complete, while zero and invalid XP keep their meaning',()=>{
+  const section=(player_classes:JsonObject)=>dungeonsSection({dungeons:{dungeon_types:{catacombs:{experience:50,highest_tier_completed:1,tier_completions:{'1':1}}},player_classes}});
+  const s=section({mage:{},tank:{experience:0}});assert.equal(s.status,'available');
+  assert.equal(at(s.data,'classes','mage','unplayed'),true);assert.equal(at(s.data,'classes','mage','experience'),null);assert.equal(at(s.data,'classes','mage','progression','status'),'unplayed');assert.equal(at(s.data,'classes','mage','progression','reasonCode'),'class_not_played_no_experience_recorded');
+  assert.equal(at(s.data,'classes','tank','progression','effectiveLevel'),0);assert.equal(at(s.data,'classes','tank','unplayed'),undefined);
+  for(const invalid of [{experience:null},{experience:-1},null,[]])assert.equal(section({mage:invalid}).status,'partial');
 });

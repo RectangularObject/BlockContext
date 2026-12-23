@@ -17,8 +17,8 @@ export function magicalPower(bag: JsonObject[] | null, member: JsonObject): Json
   const alias = (id: string) => [id, ...(UPGRADE_RELATIONS[id] ?? []).filter(other => UPGRADE_RELATIONS[other]?.includes(id))].sort()[0]!;
   const candidates = bag.filter(item => {
     if (typeof item.id !== 'string' || item.category !== 'ACCESSORY' || typeof item.rarity !== 'string' || MAGICAL_POWER[item.rarity] === undefined) { reasons.push(`Slot ${item.slot}: accessory identity, category or effective rarity is unknown.`); return false; }
-    if (!KNOWN_ACCESSORIES.has(item.id)) { reasons.push(`Slot ${item.slot}: item ${item.id} is newer than or absent from the supported accessory rules.`); return false; }
-    if (IGNORED_ACCESSORIES.has(item.id) || item.id === 'RIFT_PRISM') { excluded.push({ id: item.id, slot: item.slot, reason: item.id === 'RIFT_PRISM' ? 'Prism power requires consumption, not possession.' : 'Rift-only or ignored accessory.' }); return false; }
+    if (!KNOWN_ACCESSORIES.has(item.id) && item.categorySource !== 'hypixel_item_catalog') { reasons.push(`Slot ${item.slot}: item ${item.id} is newer than or absent from the supported accessory rules.`); return false; }
+    if (IGNORED_ACCESSORIES.has(item.id)) { excluded.push({ id: item.id, slot: item.slot, reason: 'Rift-only or ignored accessory.' }); return false; }
     return true;
   });
   const groups = new Map<string, JsonObject[]>();
@@ -44,11 +44,9 @@ export function magicalPower(bag: JsonObject[] | null, member: JsonObject): Json
     if (!Array.isArray(contacts) || contacts.length > 256 || contacts.some(v=>typeof v !== 'string')) reasons.push('Abicase contact bonus is unavailable.');
     else abicase = Math.floor(new Set(contacts).size / 2);
   }
-  const prism = at(member,'rift','access','consumed_prism');
-  if (prism !== undefined && typeof prism !== 'boolean') reasons.push('Rift Prism consumption flag is invalid.');
-  const prismBonus = prism === true ? 11 : 0;
-  const calculated = base + abicase + prismBonus;
-  return { currentMagicalPower: reasons.length ? null : calculated, calculatedMagicalPower: calculated, calculationStatus: reasons.length ? 'partial' : 'available', reasons, scope: 'Accessory bag only, outside Dungeons; carried and stored accessories do not contribute.', breakdown: { accessories: base, abicaseContacts: abicase, consumedRiftPrism: prismBonus }, activeItems: contributions, suppressedItems: excluded, domainRevision: DOMAIN_REVISION, interpretation: 'Calculated from this API snapshot and pinned community rules; not a live in-game stat readout. Unknown rarities and bonuses prevent a complete total.' };
+  // Since v0.27.3 the Rift Prism is an ordinary bag accessory without a consumption bonus.
+  const calculated = base + abicase;
+  return { currentMagicalPower: reasons.length ? null : calculated, calculatedMagicalPower: calculated, calculationStatus: reasons.length ? 'partial' : 'available', reasons, scope: 'Accessory bag only, outside Dungeons; carried and stored accessories do not contribute.', breakdown: { accessories: base, abicaseContacts: abicase, consumedRiftPrism: 0 }, activeItems: contributions, suppressedItems: excluded, domainRevision: DOMAIN_REVISION, interpretation: 'Calculated from this API snapshot and pinned community rules; not a live in-game stat readout. Unknown rarities and bonuses prevent a complete total.' };
 }
 
 export function accessoryDiagnostics(bag: JsonObject[] | null, carried: JsonObject[] | null): JsonObject {

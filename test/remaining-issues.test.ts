@@ -32,17 +32,25 @@ test('Experience enchantment is a level across API and client item mappings',()=
 });
 test('modern Whispers expose totals and each preset without guessing missing counters or active preset',()=>{
  const member={foraging_core:{whispers:{forest:{total:13000,'1':{spent:11000},'2':{spent:7000,spent_non_refundable:100}},desert:{'1':{}}}}};
- const w=whisperBalances(member);assert.equal(at(w,'total','value'),13000);assert.equal(at(w,'available','status'),'unknown');assert.equal(at(w,'spent','status'),'unknown');
+ const w=whisperBalances(member);assert.equal(at(w,'total','value'),13000);assert.equal(at(w,'available','value'),2000);assert.equal(at(w,'spent','value'),11000);
+ assert.equal(at(w,'available','source'),'calculated_from_reported_total_minus_spent');assert.equal(at(w,'available','spentNonRefundableAssumedZeroIfOmitted'),true);assert.equal(at(w,'forest','semanticStatus'),'calculated_from_reported_counters');
+ assert.equal(at(w,'forest','selectedPreset','value'),1);assert.equal(at(w,'forest','selectedPreset','source'),'defaulted_preset_1_when_omitted');assert.equal(at(w,'forest','selectedPreset','defaultedFromOmission'),true);
+ assert.equal(at(w,'desert','available','status'),'unknown');assert.equal(at(w,'desert','semanticStatus'),'reported_counters_only');
  const presets=at(w,'forest','presets') as JsonObject[];assert.equal(at(presets[0],'spent','value'),11000);assert.equal(at(presets[0],'spentNonRefundable','status'),'unknown');assert.equal(at(presets[1],'spentNonRefundable','value'),100);
- assert.equal(at(whisperBalances({...member,skill_tree:{selected_skill_tree_slot:{foraging:2}}}),'spent','value'),7000);
+ const second=whisperBalances({...member,skill_tree:{selected_skill_tree_slot:{foraging:2}}});assert.equal(at(second,'spent','value'),7000);assert.equal(at(second,'available','value'),5900);assert.equal(at(second,'available','spentNonRefundableAssumedZeroIfOmitted'),undefined);assert.equal(at(second,'forest','selectedPreset','defaultedFromOmission'),undefined);
+ const unknown=(value:JsonObject,slot?:unknown)=>{const r=whisperBalances({foraging_core:{whispers:{forest:value}},...(slot===undefined?{}:{skill_tree:{selected_skill_tree_slot:{foraging:slot}}})});assert.equal(at(r,'available','status'),'unknown');return at(r,'forest','selectedPreset','value');};
+ assert.equal(unknown({total:100,'2':{spent:5}}),null);assert.equal(unknown({total:100,'1':{spent:5}},'invalid'),null);assert.equal(unknown({total:100,'1':{spent:5}},3),3);assert.equal(unknown({'1':{spent:5}}),1);
+ assert.equal(at(whisperBalances({foraging_core:{whispers:{forest:{total:5,'1':{spent:9}}}}}),'available','value'),0);
  assert.equal(at(whisperBalances({foraging_core:{forests_whispers:0,forests_whispers_spent:100}}),'available','value'),0);
  assert.equal(at(whisperBalances({foraging_core:{forests_whispers:0,forests_whispers_spent:100}}),'total','value'),100);
 });
 function whisperReport(value:number,current=true):JsonObject{return {observedAt:'2026-10-11T00:00:00Z',currentStateVerified:current,values:{facts:[{fields:[{label:'Forest Whispers',value}]}]}};}
-test('Whisper display reconciliation keeps API arithmetic unverified and ignores stale displays',()=>{
+test('Whisper displays override the calculated balance only while current',()=>{
  const api=whisperBalances({foraging_core:{whispers:{forest:{total:13000,'1':{spent:11000}}}}});
  assert.equal(at(withDisplayedWhispers(api,{observations:{foraging:whisperReport(2000)}}),'available','value'),2000);
- const saved=withDisplayedWhispers(api,{observations:{foraging:whisperReport(2000,false)}});assert.equal(at(saved,'available','status'),'stale');assert.equal(at(saved,'available','value'),2000);assert.equal(at(saved,'apiAvailable','status'),'unknown');
+ assert.equal(at(withDisplayedWhispers(api,{observations:{foraging:whisperReport(1900)}}),'available','value'),1900);
+ const saved=withDisplayedWhispers(api,{observations:{foraging:whisperReport(1900,false)}});assert.equal(at(saved,'available','status'),'known');assert.equal(at(saved,'available','value'),2000);assert.equal(at(saved,'apiAvailable','value'),2000);
+ const uncalculated=withDisplayedWhispers(whisperBalances({foraging_core:{whispers:{forest:{total:13000}}}}),{observations:{foraging:whisperReport(1900,false)}});assert.equal(at(uncalculated,'available','status'),'stale');assert.equal(at(uncalculated,'available','value'),1900);assert.equal(at(uncalculated,'apiAvailable','status'),'unknown');
  assert.equal(at(withDisplayedWhispers(api,{observations:{foraging:whisperReport(2000),tabStats:whisperReport(1900)}}),'available','status'),'unknown');
  assert.equal(at(withDisplayedWhispers(api,{observations:{foraging:whisperReport(2000)}}),'reconciliation','crossSourceEqualityVerified'),false);
 });
